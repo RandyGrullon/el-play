@@ -7,6 +7,8 @@ import { useGamePro } from '../../../../lib/pro/juego';
 import { isRouteMissing } from '../../../../lib/pro/http';
 import { useColors } from '../../../../theme/theme';
 import { TeamLogo, Txt } from '../../../ui';
+import { BatIcon } from '../../../game/BatIcon';
+import { currentBatter } from '../../../game/BoxScore';
 import { GlossaryButton, ModuleHeader, ProNote, ProSegmented, type GlossaryEntry } from '../../kit';
 import { buildHalves, nameBook } from '../jugadas/model';
 import { BattingCard } from './BattingCard';
@@ -52,6 +54,9 @@ export const ProBox: React.FC<ProBoxProps> = ({ game, pro, place, fill = false }
         lowerIsBetter: LOWER_BETTER.has(key) || undefined
     }));
     const failed = status.isError && !isRouteMissing(status.error);
+    // En vivo, la pestaña del equipo que batea (o del que abre tras la pausa) lleva el bate
+    const atBat = currentBatter(game);
+    const atBatLabel = atBat ? t(atBat.leadsOff ? 'box.leadsOff' : 'box.atBat') : '';
     const loading = status.isPending && status.fetchStatus === 'fetching';
 
     const content = (
@@ -74,7 +79,7 @@ export const ProBox: React.FC<ProBoxProps> = ({ game, pro, place, fill = false }
                     style={{ flexGrow: 1, flexBasis: 150 }}
                     options={(['away', 'home'] as const).map((key) => ({
                         value: key,
-                        accessibilityLabel: game[key].name,
+                        accessibilityLabel: atBat?.side === key ? `${game[key].name}, ${atBatLabel}` : game[key].name,
                         label: (
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                                 <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}>
@@ -83,6 +88,7 @@ export const ProBox: React.FC<ProBoxProps> = ({ game, pro, place, fill = false }
                                 <Txt size={13} weight="bold" color={side === key ? colors.bg : colors.ink}>
                                     {game[key].abbrev}
                                 </Txt>
+                                {atBat?.side === key && <BatIcon color={side === key ? colors.bg : colors.ink} size={14} />}
                             </View>
                         )
                     }))}

@@ -9,10 +9,12 @@ import { parseSubNote, seasonOf } from '../jugadas/model';
 import { seasonLabel } from '../../../../lib/format';
 import { alpha, radius, shadow } from '../../../../theme/tokens';
 import { TeamLogo, Txt } from '../../../ui';
-import { MOTION_EASE, MOTION_MS, ModuleHeader, useElementWidth, useMotion } from '../../kit';
+import { MOTION_EASE, MOTION_MS, ModuleHeader, teamInk, useElementWidth, useMotion } from '../../kit';
 import { RowIn, usePlayColors } from '../jugadas/parts';
 import { ordinal } from '../jugadas/texts';
 import { PlayerLink, TeamLink } from '../../../stats/common';
+import { BatIcon } from '../../../game/BatIcon';
+import { currentBatter } from '../../../game/BoxScore';
 
 type Side = 'away' | 'home';
 
@@ -80,8 +82,15 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
     const proBox = pro?.box[side];
     const rows: Row[] = box.batters.map((line) => ({ line, pro: proBox?.batters.find((entry) => entry.id === line.id) }));
     const line = { borderTopWidth: 1, borderTopColor: alpha(colors.line, 0.08) };
-    const digits = (value: React.ReactNode, tone: 'ink' | 'muted' = 'ink', strong = false) => (
-        <Txt size={narrow ? 15 : 13} condensed={narrow} weight={strong ? 'extrabold' : 'semibold'} tone={tone} tabular numberOfLines={1}>
+    // En vivo, el que está al bate (o el que abre tras la pausa) va del color de su equipo, con el bate delante del nombre
+    const atBat = currentBatter(game);
+    const upId = atBat?.side === side ? atBat.id : null;
+    const upLabel = atBat ? t(atBat.leadsOff ? 'box.leadsOff' : 'box.atBat') : '';
+    const upPaint = { backgroundColor: team.color, borderTopColor: team.color };
+    const inkOf = (row: Row) => (row.line.id === upId ? teamInk(team.color) : undefined);
+    // `ink`: la letra sobre el color del equipo; lo apagado va con algo de transparencia
+    const digits = (value: React.ReactNode, tone: 'ink' | 'muted' = 'ink', strong = false, ink?: string) => (
+        <Txt size={narrow ? 15 : 13} condensed={narrow} weight={strong ? 'extrabold' : 'semibold'} tone={tone} color={ink} style={ink && tone === 'muted' ? { opacity: 0.75 } : undefined} tabular numberOfLines={1}>
             {value}
         </Txt>
     );
@@ -98,7 +107,7 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
 
     const countCell = (row: Row, key: (typeof COUNTS)[number]) => {
         const value = row.line[key];
-        return digits(value, value ? 'ink' : 'muted', key === 'h' && value > 0);
+        return digits(value, value ? 'ink' : 'muted', key === 'h' && value > 0, inkOf(row));
     };
     const extraValue = (row: Row, key: (typeof EXTRAS)[number]) => num(row.pro?.[key]);
 
@@ -106,7 +115,7 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
     const rowAria = (row: Row) => {
         const pos = (row.pro?.pos ?? row.line.pos ?? '').split('-').pop();
         const parts = [
-            `${row.pro?.note ? `${row.pro.note}- ` : ''}${names.full(row.line.id, row.line.name)}${pos ? `, ${pos}` : ''}${row.line.hr ? `, ${t('pro.box.bat.hrAria', { count: row.line.hr })}` : ''}`,
+            `${row.line.id === upId ? `${upLabel}: ` : ''}${row.pro?.note ? `${row.pro.note}- ` : ''}${names.full(row.line.id, row.line.name)}${pos ? `, ${pos}` : ''}${row.line.hr ? `, ${t('pro.box.bat.hrAria', { count: row.line.hr })}` : ''}`,
             ...COUNTS.map((key) => `${t(`pro.box.bat.${key}Title`)} ${row.line[key]}`),
             ...(want ? EXTRAS.map((key) => `${t(`pro.box.bat.${key}Title`)} ${extraValue(row, key)}`) : []),
             `${t('pro.box.bat.avgTitle')} ${row.line.avg ?? '—'}`,
@@ -119,17 +128,21 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
         const sub = row.pro?.order ? row.pro.order % 100 !== 0 : row.line.sub;
         // «PH-SS» → «SS»: la posición en la que quedó (que entró de emergente ya lo dice la letra)
         const pos = (row.pro?.pos ?? row.line.pos ?? '').split('-').pop();
+        // Sobre el color del equipo (el que batea) todo va en su letra; la posición algo apagada
+        const ink = inkOf(row);
+        const dim = ink ? { opacity: 0.75 } : undefined;
         const hr = row.line.hr > 0 && (
-            <View style={{ borderRadius: 4, backgroundColor: alpha(colors.gold, 0.15), paddingHorizontal: 4 }}>
-                <Txt size={9.5} weight="extrabold" color={paint.tone(paint.pro.warn)} style={{ lineHeight: 14 }}>
+            <View style={{ borderRadius: 4, backgroundColor: ink ? 'rgba(0, 0, 0, 0.15)' : alpha(colors.gold, 0.15), paddingHorizontal: 4 }}>
+                <Txt size={9.5} weight="extrabold" color={ink ?? paint.tone(paint.pro.warn)} style={{ lineHeight: 14 }}>
                     HR{row.line.hr > 1 ? ` ${row.line.hr}` : ''}
                 </Txt>
             </View>
         );
+        const bat = ink ? <BatIcon color={ink} size={twoLines ? 13 : 14} /> : null;
         const name = (
             <>
                 {row.pro?.note ? (
-                    <Txt size={twoLines ? 12.5 : 13} weight="extrabold">
+                    <Txt size={twoLines ? 12.5 : 13} weight="extrabold" color={ink}>
                         {row.pro.note}-
                     </Txt>
                 ) : null}
@@ -145,11 +158,14 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
             >
                 {twoLines ? (
                     <>
-                        <Txt size={12.5} weight="bold" numberOfLines={1} style={{ lineHeight: 16 }}>
-                            {name}
-                        </Txt>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, minWidth: 0 }}>
+                            {bat}
+                            <Txt size={12.5} weight={ink ? 'extrabold' : 'bold'} color={ink} numberOfLines={1} style={{ flexShrink: 1, lineHeight: 16 }}>
+                                {name}
+                            </Txt>
+                        </View>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
-                            <Txt size={10} weight="semibold" tone="muted" style={{ lineHeight: 14 }}>
+                            <Txt size={10} weight="semibold" tone="muted" color={ink} style={[{ lineHeight: 14 }, dim]}>
                                 {pos}
                             </Txt>
                             {hr}
@@ -157,10 +173,11 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
                     </>
                 ) : (
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 0 }}>
-                        <Txt size={13} weight="bold" numberOfLines={1} style={{ flexShrink: 1 }}>
+                        {bat}
+                        <Txt size={13} weight={ink ? 'extrabold' : 'bold'} color={ink} numberOfLines={1} style={{ flexShrink: 1 }}>
                             {name}
                         </Txt>
-                        <Txt size={10.5} weight="semibold" tone="muted">
+                        <Txt size={10.5} weight="semibold" tone="muted" color={ink} style={dim}>
                             {pos}
                         </Txt>
                         {hr}
@@ -208,7 +225,7 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
                     <View style={{ width: nameWidth }}>
                         <View style={{ height: HEAD_HEIGHT, justifyContent: 'center', paddingLeft: 4 }}>{headText(t('pro.box.bat.batter'))}</View>
                         {rows.map((row, index) => (
-                            <RowIn key={row.line.id} index={index} play style={line}>
+                            <RowIn key={row.line.id} index={index} play style={[line, row.line.id === upId && upPaint]}>
                                 {nameCell(row)}
                             </RowIn>
                         ))}
@@ -222,10 +239,11 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
                             </Txt>
                         </View>
                     </View>
-                    {/* Las cifras: en Básico caben; en Expandido se deslizan de lado */}
+                    {/* Las cifras: en Básico caben; en Expandido se deslizan de lado. Las filas llenan el ancho (cifras a
+                        la derecha) para que la del que batea quede pintada de borde a borde */}
                     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }} aria-hidden>
-                        <View>
-                            <View style={{ flexDirection: 'row', height: HEAD_HEIGHT }}>
+                        <View style={{ flexGrow: 1 }}>
+                            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', height: HEAD_HEIGHT }}>
                                 {COUNTS.map((key) => box2(countWidth, HEAD_HEIGHT, headText(t(`pro.box.bat.${key}`)), key))}
                                 {showExtra &&
                                     EXTRAS.map((key) => (
@@ -242,27 +260,27 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
                                     ))}
                             </View>
                             {rows.map((row, index) => (
-                                <RowIn key={row.line.id} index={index} play style={[line, { flexDirection: 'row', height: rowHeight + 1 }]}>
+                                <RowIn key={row.line.id} index={index} play style={[line, { flexDirection: 'row', justifyContent: 'flex-end', height: rowHeight + 1 }, row.line.id === upId && upPaint]}>
                                     {COUNTS.map((key) => box2(countWidth, rowHeight, countCell(row, key), key))}
                                     {showExtra &&
                                         EXTRAS.map((key) => {
                                             const value = extraValue(row, key);
                                             return (
                                                 <Reveal key={key} reveal={reveal} width={EXTRA_WIDTH}>
-                                                    {digits(value, value ? 'ink' : 'muted')}
+                                                    {digits(value, value ? 'ink' : 'muted', false, inkOf(row))}
                                                 </Reveal>
                                             );
                                         })}
-                                    {box2(avgWidth, rowHeight, digits(row.line.avg ?? '—', 'muted'), 'avg')}
+                                    {box2(avgWidth, rowHeight, digits(row.line.avg ?? '—', 'muted', false, inkOf(row)), 'avg')}
                                     {showExtra &&
                                         SEASON.map((key) => (
                                             <Reveal key={key} reveal={reveal} width={SEASON_WIDTH}>
-                                                {digits(row.pro?.season[key] ?? '—', 'muted')}
+                                                {digits(row.pro?.season[key] ?? '—', 'muted', false, inkOf(row))}
                                             </Reveal>
                                         ))}
                                 </RowIn>
                             ))}
-                            <View style={{ flexDirection: 'row', height: 40, borderTopWidth: 1, borderTopColor: alpha(colors.line, 0.2) }}>
+                            <View style={{ flexDirection: 'row', justifyContent: 'flex-end', height: 40, borderTopWidth: 1, borderTopColor: alpha(colors.line, 0.2) }}>
                                 {COUNTS.map((key) => box2(countWidth, 39, digits(num(totals[key]), 'ink', true), key))}
                                 {showExtra &&
                                     EXTRAS.map((key) => (

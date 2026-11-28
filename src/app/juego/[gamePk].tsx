@@ -157,7 +157,8 @@ const FollowButton: React.FC<{ game: GameDetail }> = ({ game }) => {
     );
 };
 
-// En vivo: situación + mini zona flotando sobre la cabecera, cronología tipo chat, mapa de batazos y botones
+// En vivo: situación + mini zona flotando sobre la cabecera, los botones (box, zona, compartir) antes del marcador
+// por entradas, cronología tipo chat y mapa de batazos
 const LiveView: React.FC<{ game: GameDetail; open: (sheet: SheetName) => void; onShare: () => void; banner?: React.ReactNode }> = ({ game, open, onShare, banner }) => {
     const { t } = useTranslation();
     const colors = useColors();
@@ -230,6 +231,12 @@ const LiveView: React.FC<{ game: GameDetail; open: (sheet: SheetName) => void; o
                 {banner}
                 <StaleNotice game={game} />
                 <NoHitterBanner game={game} />
+                {/* Acciones arriba: debajo de las bases y los avisos, antes del marcador por entradas (igual que la web) */}
+                <Row gap={8}>
+                    <ActionButton icon={(color) => <Table2 size={16} color={color} />} label={t('game.tabs.box')} onPress={() => open('box')} />
+                    <ActionButton icon={(color) => <Target size={16} color={color} />} label={t('zone.full')} onPress={() => open('zone')} />
+                    <ActionButton icon={(color) => <Share2 size={16} color={color} />} label={t('share.short')} onPress={onShare} primary />
+                </Row>
                 <LineScore game={game} />
             </View>
             <View style={{ paddingHorizontal: 16, paddingTop: 20 }}>
@@ -241,11 +248,6 @@ const LiveView: React.FC<{ game: GameDetail; open: (sheet: SheetName) => void; o
                 <SprayChart game={game} />
                 <GameDetails game={game} />
             </View>
-            <Row gap={8} style={{ paddingHorizontal: 16, paddingTop: 20 }}>
-                <ActionButton icon={(color) => <Table2 size={16} color={color} />} label={t('game.tabs.box')} onPress={() => open('box')} />
-                <ActionButton icon={(color) => <Target size={16} color={color} />} label={t('zone.full')} onPress={() => open('zone')} />
-                <ActionButton icon={(color) => <Share2 size={16} color={color} />} label={t('share.short')} onPress={onShare} primary />
-            </Row>
         </>
     );
 };

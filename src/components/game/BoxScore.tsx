@@ -3,16 +3,30 @@ import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ChevronDown, ChevronRight } from 'lucide-react-native';
 import type { GameDetail } from '../../types';
+import { inningBreak } from '../../lib/baseball';
 import { useTextScale } from '../../state/preferences';
 import { useColors } from '../../theme/theme';
-import { alpha, radius, shadow } from '../../theme/tokens';
+import { alpha, inkOn, radius, shadow } from '../../theme/tokens';
 import { Card, TeamLogo, Txt } from '../ui';
 import { openPlayer, teamTextLink } from '../stats/common';
+import { BatIcon } from './BatIcon';
 
 const NAME_W = 150;
 const COL_W = 44;
 const ROW_H = 38;
 const HEAD_H = 30;
+
+/** En vivo: el que está al bate, o en la pausa entre entradas el que abre la otra mitad (null al final y en la previa) */
+export const currentBatter = (game: GameDetail): { id: number; side: 'away' | 'home'; leadsOff: boolean } | null => {
+    if (game.state !== 'live') return null;
+    const pause = inningBreak(game);
+    if (pause) {
+        const leadoff = pause.dueUp[0];
+        return leadoff ? { id: leadoff.id, side: pause.next.id === game.home.id ? 'home' : 'away', leadsOff: true } : null;
+    }
+    if (!game.matchup || !game.inning) return null;
+    return { id: game.matchup.batter.id, side: game.inning.isTop ? 'away' : 'home', leadsOff: false };
+};
 
 /** Una fila de la tabla: el nombre (columna fija) y sus números (de lado a lado) */
 interface BoxRow {
@@ -21,6 +35,8 @@ interface BoxRow {
     cells: React.ReactNode[];
     /** Fila de totales: raya más marcada arriba */
     total?: boolean;
+    /** El que está al bate: la fila entera del color de su equipo (también la raya de arriba, para que no la corte) */
+    paint?: string;
 }
 
 /** Tabla del box con la columna del nombre fija al moverla de lado a lado (como `sticky left-0` de la web) */
@@ -28,7 +44,7 @@ const FrozenBox: React.FC<{ nameHead: string; heads: React.ReactNode[]; rows: Bo
     const colors = useColors();
     const scale = useTextScale();
     const rowH = Math.round(ROW_H * scale);
-    const line = (row: BoxRow) => ({ height: rowH, borderTopWidth: 1, borderTopColor: row.total ? alpha(colors.ink, 0.15) : colors.line });
+    const line = (row: BoxRow) => ({ height: rowH, borderTopWidth: 1, borderTopColor: row.paint ?? (row.total ? alpha(colors.ink, 0.15) : colors.line), backgroundColor: row.paint });
     return (
         <View style={{ flexDirection: 'row' }}>
             <View style={{ width: NAME_W, backgroundColor: colors.surface, zIndex: 1 }}>
@@ -43,11 +59,12 @@ const FrozenBox: React.FC<{ nameHead: string; heads: React.ReactNode[]; rows: Bo
                     </View>
                 ))}
             </View>
+            {/* Las filas llenan todo el ancho (números a la derecha): la pintada va de borde a borde sin hueco */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flex: 1 }} contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end' }}>
-                <View style={{ paddingRight: 16 }}>
-                    <View style={{ height: HEAD_H, flexDirection: 'row', alignItems: 'center' }}>{heads}</View>
+                <View style={{ flexGrow: 1 }}>
+                    <View style={{ height: HEAD_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 16 }}>{heads}</View>
                     {rows.map((row) => (
-                        <View key={row.key} style={[line(row), { flexDirection: 'row', alignItems: 'center' }]}>
+                        <View key={row.key} style={[line(row), { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', paddingRight: 16 }]}>
                             {row.cells}
                         </View>
                     ))}
@@ -83,14 +100,25 @@ export const BoxScore: React.FC<{ game: GameDetail }> = ({ game }) => {
     const [side, setSide] = useState<'away' | 'home'>(game.inning && !game.inning.isTop ? 'home' : 'away');
     const team = game[side];
     const box = game.box[side];
+    const atBat = currentBatter(game);
+    const atBatLabel = atBat ? t(atBat.leadsOff ? 'box.leadsOff' : 'box.atBat') : '';
 
     const head = (label: string, key: string, wide?: boolean) => (
         <Txt key={key} size={11} weight="semibold" tone="faint" style={{ width: wide ? COL_W + 12 : COL_W, textAlign: 'right', textTransform: 'uppercase', letterSpacing: 0.6 }}>
             {label}
         </Txt>
     );
-    const cell = (value: React.ReactNode, key: string, options: { bold?: boolean; muted?: boolean; wide?: boolean } = {}) => (
-        <Txt key={key} size={14} tabular weight={options.bold ? 'semibold' : 'regular'} tone={options.muted ? 'muted' : 'ink'} style={{ width: options.wide ? COL_W + 12 : COL_W, textAlign: 'right' }}>
+    // `ink`: la letra sobre el color del equipo (en la fila del que batea); lo apagado va con algo de transparencia
+    const cell = (value: React.ReactNode, key: string, options: { bold?: boolean; muted?: boolean; wide?: boolean; ink?: string } = {}) => (
+        <Txt
+            key={key}
+            size={14}
+            tabular
+            weight={options.bold ? 'semibold' : 'regular'}
+            tone={options.muted ? 'muted' : 'ink'}
+            color={options.ink}
+            style={[{ width: options.wide ? COL_W + 12 : COL_W, textAlign: 'right' }, options.ink && options.muted ? { opacity: 0.75 } : null]}
+        >
             {value}
         </Txt>
     );
@@ -101,37 +129,44 @@ export const BoxScore: React.FC<{ game: GameDetail }> = ({ game }) => {
     );
 
     const batting: BoxRow[] = [
-        ...box.batters.map((batter) => ({
-            key: String(batter.id),
-            name: link(
-                batter.id,
-                <>
-                    <Txt size={14} weight="medium" numberOfLines={1} style={{ flexShrink: 1 }}>
-                        {batter.name}
-                    </Txt>
-                    <Txt size={12} tone="faint">
-                        {batter.pos}
-                    </Txt>
-                    {batter.hr > 0 && (
-                        <View style={{ borderRadius: 4, backgroundColor: alpha(colors.gold, 0.15), paddingHorizontal: 4 }}>
-                            <Txt size={10} weight="bold" color={colors.gold}>
-                                HR{batter.hr > 1 ? ` ${batter.hr}` : ''}
-                            </Txt>
-                        </View>
-                    )}
-                </>,
-                batter.sub ? 32 : 16
-            ),
-            cells: [
-                cell(batter.ab, 'ab'),
-                cell(batter.r, 'r'),
-                cell(batter.h, 'h', { bold: batter.h > 0 }),
-                cell(batter.rbi, 'rbi'),
-                cell(batter.bb, 'bb'),
-                cell(batter.k, 'k'),
-                cell(batter.avg ?? '—', 'avg', { muted: true, wide: true })
-            ]
-        })),
+        ...box.batters.map((batter) => {
+            // El que está al bate va del color de su equipo (letra oscura o blanca según el color), con el bate delante del nombre
+            const up = atBat !== null && atBat.side === side && atBat.id === batter.id;
+            const ink = up ? inkOn(team.color) : undefined;
+            return {
+                key: String(batter.id),
+                paint: up ? team.color : undefined,
+                name: link(
+                    batter.id,
+                    <>
+                        {ink && <BatIcon color={ink} label={atBatLabel} />}
+                        <Txt size={14} weight={up ? 'bold' : 'medium'} color={ink} numberOfLines={1} style={{ flexShrink: 1 }}>
+                            {batter.name}
+                        </Txt>
+                        <Txt size={12} tone="faint" color={ink} style={up ? { opacity: 0.75 } : undefined}>
+                            {batter.pos}
+                        </Txt>
+                        {batter.hr > 0 && (
+                            <View style={{ borderRadius: 4, backgroundColor: up ? 'rgba(0, 0, 0, 0.15)' : alpha(colors.gold, 0.15), paddingHorizontal: 4 }}>
+                                <Txt size={10} weight="bold" color={ink ?? colors.gold}>
+                                    HR{batter.hr > 1 ? ` ${batter.hr}` : ''}
+                                </Txt>
+                            </View>
+                        )}
+                    </>,
+                    batter.sub ? 32 : 16
+                ),
+                cells: [
+                    cell(batter.ab, 'ab', { ink }),
+                    cell(batter.r, 'r', { ink }),
+                    cell(batter.h, 'h', { bold: batter.h > 0, ink }),
+                    cell(batter.rbi, 'rbi', { ink }),
+                    cell(batter.bb, 'bb', { ink }),
+                    cell(batter.k, 'k', { ink }),
+                    cell(batter.avg ?? '—', 'avg', { muted: true, wide: true, ink })
+                ]
+            };
+        }),
         {
             key: 'totals',
             total: true,
@@ -193,6 +228,8 @@ export const BoxScore: React.FC<{ game: GameDetail }> = ({ game }) => {
                             <Txt size={14} weight="semibold" tone={active ? 'ink' : 'muted'}>
                                 {game[key].abbrev}
                             </Txt>
+                            {/* El equipo que batea (o el que abre tras la pausa) lleva el bate */}
+                            {atBat?.side === key && <BatIcon color={active ? colors.ink : colors.muted} size={14} label={atBatLabel} />}
                         </Pressable>
                     );
                 })}
