@@ -107,7 +107,8 @@ export default function JugadorScreen() {
                         {profile}
                     </ProScroll>
                 ) : (
-                    <ScrollView contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: insets.bottom + 104, width: '100%', maxWidth: 640, alignSelf: 'center' }}>{profile}</ScrollView>
+                    // Al escribir cuántos juegos medir, el teclado no tapa la tarjeta (iPhone)
+                    <ScrollView automaticallyAdjustKeyboardInsets keyboardShouldPersistTaps="handled" contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: insets.bottom + 104, width: '100%', maxWidth: 640, alignSelf: 'center' }}>{profile}</ScrollView>
                 )}
 
                 <ActionDial
