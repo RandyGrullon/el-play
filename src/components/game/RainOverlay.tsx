@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AppState, StyleSheet, useWindowDimensions } from 'react-native';
+import { StyleSheet, useWindowDimensions } from 'react-native';
 import Animated, { Easing, cancelAnimation, useAnimatedStyle, useSharedValue, withRepeat, withTiming, type SharedValue } from 'react-native-reanimated';
 import { LinearGradient } from 'expo-linear-gradient';
-import { useIsFocused } from 'expo-router';
 import { useTheme } from '../../theme/theme';
+import { useOverlayMount } from './useOverlayMount';
 
 // Lluvia sobre toda la pantalla del juego detenido por lluvia (como RainOverlay de la web): gotas inclinadas en tres
 // capas (lejos: lentas, cortas y tenues; cerca: rápidas, largas y marcadas), salpicaduras abajo y un velo azul frío.
@@ -12,7 +12,6 @@ import { useTheme } from '../../theme/theme';
 // o en segundo plano; entra y sale con un fundido de 600 ms.
 
 const CYCLE_MS = 6000;
-const FADE_MS = 600;
 /** Cuánto se corre a la derecha por cada px que cae (el viento), igual que la web */
 const TAN = 0.24;
 const SLANT_DEG = (Math.atan(TAN) * 180) / Math.PI;
@@ -112,8 +111,8 @@ const RainLayer: React.FC<{ opacity: SharedValue<number>; running: boolean }> = 
     const { isDark } = useTheme();
     const { width, height } = useWindowDimensions();
     const clock = useSharedValue(0);
-    const drops = useMemo(makeDrops, []);
-    const splashes = useMemo(makeSplashes, []);
+    const drops = useMemo(() => makeDrops(), []);
+    const splashes = useMemo(() => makeSplashes(), []);
 
     useEffect(() => {
         if (!running) {
@@ -145,42 +144,15 @@ const RainLayer: React.FC<{ opacity: SharedValue<number>; running: boolean }> = 
     );
 };
 
-/** La app está a la vista (no en segundo plano) */
-const useAppActive = () => {
-    const [active, setActive] = useState(AppState.currentState !== 'background');
-    useEffect(() => {
-        const subscription = AppState.addEventListener('change', (status) => setActive(status !== 'background'));
-        return () => subscription?.remove();
-    }, []);
-    return active;
-};
-
 /**
  * Capa de lluvia de la pantalla del juego. `active`: el juego está detenido por lluvia, la lluvia no se quitó y se
  * anima (con «Apagadas» o reducir movimiento no se pinta). Al cambiar a false se desvanece.
  */
 export const RainOverlay: React.FC<{ active: boolean }> = ({ active }) => {
-    const focused = useIsFocused();
-    const appActive = useAppActive();
-    const running = active && focused && appActive;
-    const [mounted, setMounted] = useState(running);
-    const opacity = useSharedValue(0);
-    // Montarla en cuanto toca llover (el patrón de React para ajustar estado con las props)
-    if (running && !mounted) setMounted(true);
-
-    useEffect(() => {
-        if (running) {
-            opacity.set(withTiming(1, { duration: FADE_MS, easing: Easing.out(Easing.quad) }));
-            return;
-        }
-        opacity.set(withTiming(0, { duration: FADE_MS, easing: Easing.in(Easing.quad) }));
-        const timer = setTimeout(() => setMounted(false), FADE_MS + 50);
-        return () => clearTimeout(timer);
-    }, [running, opacity]);
-
+    const { mounted, opacity, moving } = useOverlayMount(active);
     if (!mounted) return null;
     // Mientras se desvanece sigue cayendo (en segundo plano ya no se ve: se detiene)
-    return <RainLayer opacity={opacity} running={appActive && (running || focused)} />;
+    return <RainLayer opacity={opacity} running={moving} />;
 };
 
 // «Quitar lluvia» vale para ese juego mientras la app siga abierta (no se guarda)

@@ -1,6 +1,6 @@
-import React, { useEffect } from 'react';
+import React from 'react';
 import { View, useWindowDimensions } from 'react-native';
-import Animated, { cancelAnimation, useAnimatedReaction, useAnimatedStyle, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
+import Animated, { useAnimatedReaction, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import type { GameDetail } from '../../../../types';
@@ -18,7 +18,7 @@ import { BasesButton, useOpenField } from '../../../game/field/launcher';
 // color con el marcador tipo odómetro y el «+1» al anotar, el mini diamante, la entrada, el conteo y los puntos de
 // bolas, strikes y outs, y «hace 3 s»). Repite lo que dice la cabecera: es solo visual (oculta para el lector); solo
 // el mini diamante se toca (abre el terreno), lo demás deja pasar los toques al scroll de abajo.
-// También el destello de la mitad de la cabecera que anota (HeroPulse).
+// El destello de la mitad que anota y el «+N» de la cabecera van en la cabecera misma (gamecast/GameHero.tsx).
 
 const BAR_H = 56;
 
@@ -109,38 +109,3 @@ export const ProScoreBar: React.FC<{ game: GameDetail; fetchedAt?: number }> = (
         </Animated.View>
     );
 };
-
-// ---------------------------------------------------------------- Destello de la cabecera al anotar
-
-const HalfPulse: React.FC<{ team: GameDetail['away']; align: 'start' | 'end' }> = ({ team, align }) => {
-    const motion = useMotion();
-    const scored = useChanged(team.runs);
-    const glow = useSharedValue(0);
-    useEffect(() => {
-        if (scored === 0 || !motion.animate) return;
-        glow.set(withSequence(withTiming(0.35, { duration: MOTION_MS.fade }), withTiming(0, { duration: 750, easing: MOTION_EASE })));
-        return () => cancelAnimation(glow);
-    }, [scored, motion.animate, glow]);
-    const flash = useAnimatedStyle(() => ({ opacity: glow.get() }));
-    // El marcador de la cabecera mide unos 44 px por dígito a 76 px: el «+1» va justo después, arriba
-    const offset = 16 + String(team.runs).length * 44 + 4;
-    const bottom = 28 + (team.record ? 19 : 0) + 46;
-    return (
-        <View style={{ flex: 1 }}>
-            <Animated.View style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: '#fff' }, flash]} />
-            <PlusOne trigger={scored} style={align === 'end' ? { right: offset, bottom } : { left: offset, bottom }}>
-                <Txt size={24} weight="extrabold" color={teamInk(team.color)}>
-                    +1
-                </Txt>
-            </PlusOne>
-        </View>
-    );
-};
-
-/** Capa encima de la cabecera (GameHero) que destella la mitad del equipo que anota y salta el «+1». Solo visual. */
-export const HeroPulse: React.FC<{ game: GameDetail }> = ({ game }) => (
-    <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, flexDirection: 'row', overflow: 'hidden' }}>
-        <HalfPulse team={game.away} align="start" />
-        <HalfPulse team={game.home} align="end" />
-    </View>
-);

@@ -31,8 +31,13 @@ import { ReplayContext } from '../../components/gamecast/replay';
 import { useReplayHost } from '../../components/gamecast/ReplayHost';
 import { useHoldUpdateBanner } from '../../hooks/useAppUpdate';
 import { Bases, OutsDots } from '../../components/game/Bases';
-import { DelayBanner } from '../../components/game/Delay';
+import { DelayBanner, type DelayEffect } from '../../components/game/Delay';
 import { RainOverlay, useRainToggle } from '../../components/game/RainOverlay';
+import { StormOverlay } from '../../components/game/StormOverlay';
+import { FogOverlay } from '../../components/game/FogOverlay';
+import { BlackoutOverlay } from '../../components/game/BlackoutOverlay';
+import { PlayballOverlay } from '../../components/game/PlayballOverlay';
+import { isPlayball } from '../../lib/playball';
 import { BasesButton, FieldLauncherProvider, useFieldLauncher, useOpenField } from '../../components/game/field/launcher';
 import { StrikeZone } from '../../components/game/StrikeZone';
 import { StrikeZonePanel } from '../../components/game/StrikeZonePanel';
@@ -45,7 +50,7 @@ import { BoxScore } from '../../components/game/BoxScore';
 import { GameDetails, GameFlow, LineScore, NoHitterBanner, PitcherCard, RunnerChips, StaleNotice } from '../../components/game/LiveGamePieces';
 import { HeadToHeadCard, HotPlayersCard, LineupsCard, TeamFormCard, WinProbabilityCard } from '../../components/game/PreviewPieces';
 import { ProGame } from '../../components/pro/juego/ProGame';
-import { HeroPulse, ProScoreBar } from '../../components/pro/juego/vivo/ScoreBar';
+import { ProScoreBar } from '../../components/pro/juego/vivo/ScoreBar';
 import { ProGameScroll, ProScrollProvider, useProScrollState } from '../../components/pro/juego/vivo/scroll';
 import { alertsAvailable, useAlertToggle } from '../../components/feed/alerts';
 import { capitalize, waitingForNetwork } from '../../components/feed/DayChips';
@@ -411,11 +416,24 @@ export default function GameScreen() {
     const [sheet, setSheet] = useState<SheetName>(null);
     const { animationMode, favoriteTeamId } = usePreferences();
     const motion = useMotion();
-    // Juego detenido o con el inicio demorado: el aviso bajo la cabecera y, si es por lluvia, la lluvia en la pantalla
+    // Juego detenido o con el inicio demorado: el aviso bajo la cabecera y el efecto en la pantalla según el motivo (no
+    // con «Apagadas» ni con reducir movimiento): lluvia; tormenta eléctrica (relámpagos con lluvia); niebla; falla
+    // eléctrica (las luces del play). Todo se quita con el mismo botón del aviso
     const delay = game && game.state !== 'final' ? delayOf(game.detailedState) : null;
     const [rainHidden, toggleRain] = useRainToggle(Number(gamePk) || null);
-    const rainy = isRainDelay(delay) && motion.animate;
-    const rainOn = rainy && !rainHidden;
+    const effects = !!delay && motion.animate;
+    const storm = effects && delay.reason === 'lightning';
+    const rainy = effects && (isRainDelay(delay) || storm);
+    const foggy = effects && delay.reason === 'fog';
+    const blackout = effects && delay.reason === 'power';
+    const effect: DelayEffect | null = storm ? 'storm' : foggy ? 'fog' : blackout ? 'power' : rainy ? 'rain' : null;
+    // Empezó el juego mientras lo mirabas: se prenden las luces del play con «¡Playball!» (se apaga al pasar a otro juego)
+    const [playball, setPlayball] = useState(false);
+    const [playballGame, setPlayballGame] = useState(gamePk);
+    if (playballGame !== gamePk) {
+        setPlayballGame(gamePk);
+        setPlayball(false);
+    }
     // Tocar las bases (en vivo) abre el terreno
     const field = useFieldLauncher(game?.gamePk);
     // Modo PRO (cuenta abierta + PRO en «Más»): debajo de la misma cabecera va el juego PRO; el Lite queda igual
@@ -439,12 +457,16 @@ export default function GameScreen() {
         if (!game) return;
         const before = previous.current;
         previous.current = { game, at: readAt };
-        const events = playsSince(before, game, readAt, AppState.currentState === 'background');
+        const background = AppState.currentState === 'background';
+        const events = playsSince(before, game, readAt, background);
+        // ¡Playball! solo con lecturas al día (no al volver de segundo plano ni si la anterior es vieja)
+        const stale = background || !before || readAt - before.at > STALE_READ_MS;
+        if (!stale && motion.animate && isPlayball(before.game, game)) setPlayball(true);
         const fresh = forMode(events, animationMode, favoriteTeamId, [game.away.id, game.home.id]).filter((play) => !shown.current.has(play.key));
         if (!fresh.length) return;
         fresh.forEach((play) => shown.current.add(play.key));
         setPlays((queue) => queuePlays(queue, fresh));
-    }, [game, readAt, animationMode, favoriteTeamId]);
+    }, [game, readAt, animationMode, favoriteTeamId, motion.animate]);
 
     // Al volver tras un rato fuera, la cola ya es vieja (y en iOS la que se veía quedó congelada a medias): se vacía.
     // Una salida corta (centro de control, una llamada) no la toca.
@@ -484,7 +506,7 @@ export default function GameScreen() {
     const notFoundCode = !game && query.error instanceof ApiError && ['game_not_found', 'invalid_game'].includes(query.error.code) ? query.error.code : null;
     const title = game ? `${game.away.abbrev} ${game.away.runs}-${game.home.runs} ${game.home.abbrev} · El Play` : 'El Play';
     const notPlayed = !!game && isNotPlayed(game.detailedState);
-    const banner = game && delay ? <DelayBanner delay={delay} inning={game.inning} minutes={game.info?.delayMin} rain={rainy ? { on: rainOn, toggle: toggleRain } : null} /> : null;
+    const banner = game && delay ? <DelayBanner delay={delay} inning={game.inning} minutes={game.info?.delayMin} rain={effect ? { on: !rainHidden, toggle: toggleRain, kind: effect } : null} /> : null;
     // El Lite en vivo lo lleva con los avisos (bajo el conteo, que se monta sobre la cabecera); los demás, bajo la cabecera
     const bannerUnderHero = banner && (pro || game?.state !== 'live') ? <View style={{ paddingHorizontal: 16, paddingTop: 16 }}>{banner}</View> : null;
 
@@ -553,15 +575,8 @@ export default function GameScreen() {
                             <Stack.Screen options={{ title }} />
                             {pro ? (
                                 <ProGameScroll state={scrollState} onRefresh={() => query.refetch()} contentStyle={contentStyle}>
-                                    {/* En vivo, la mitad del equipo que anota destella sobre la cabecera de siempre */}
-                                    {liveGame && hero ? (
-                                        <View>
-                                            {hero}
-                                            <HeroPulse game={liveGame} />
-                                        </View>
-                                    ) : (
-                                        hero
-                                    )}
+                                    {/* Al anotar, la mitad del equipo destella y salta el «+N» en la cabecera misma */}
+                                    {hero}
                                     {bannerUnderHero}
                                     {body}
                                 </ProGameScroll>
@@ -594,8 +609,13 @@ export default function GameScreen() {
                                 </>
                             )}
                             {shareSheet}
-                            {/* Lluvia sobre toda la pantalla (no se toca) y el terreno al tocar las bases */}
-                            <RainOverlay active={rainOn} />
+                            {/* Lluvia, tormenta, niebla o apagón sobre toda la pantalla (no se tocan), ¡Playball! al empezar y el
+                                terreno al tocar las bases */}
+                            <RainOverlay active={rainy && !rainHidden} />
+                            <StormOverlay active={storm && !rainHidden} />
+                            <FogOverlay active={foggy && !rainHidden} />
+                            <BlackoutOverlay active={blackout && !rainHidden} />
+                            {playball && game && <PlayballOverlay away={game.away.abbrev} home={game.home.abbrev} onDone={() => setPlayball(false)} />}
                             {field.element}
                             {replay.element}
                         </View>
