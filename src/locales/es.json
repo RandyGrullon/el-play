@@ -1838,7 +1838,16 @@
     "minutes_one": "{{count}} min de demora",
     "minutes_other": "{{count}} min de demora",
     "hideRain": "Quitar lluvia",
-    "showRain": "Ver lluvia"
+    "showRain": "Ver lluvia",
+    "hidePower": "Prender la luz",
+    "showPower": "Ver el apagón",
+    "hideStorm": "Quitar tormenta",
+    "showStorm": "Ver tormenta",
+    "hideFog": "Quitar niebla",
+    "showFog": "Ver niebla"
+  },
+  "lights": {
+    "playball": "¡Playball!"
   },
   "field": {
     "open": "Ver el terreno",

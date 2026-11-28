@@ -686,6 +686,45 @@ it('detenido: el motivo de «Delayed: …» y si es el inicio; lo demás no es d
     assert.strictEqual(isRainDelay(null), false);
 });
 
+console.log('¡Playball! y relámpagos (los mismos casos de la web: playball.test.ts)');
+{
+    // src/lib/playball.ts usa delayOf de baseball (ya está en la carpeta temporal); el rayo va en src/lib/lightning.ts
+    compile('playball');
+    compile('lightning');
+    const { isPlayball } = require(path.join(OUT, 'playball.js'));
+    const { boltPath } = require(path.join(OUT, 'lightning.js'));
+    const lectura = (over) => ({ gamePk: 1, state: 'live', detailedState: 'In Progress', inning: { n: 1, ordinal: '1st', isTop: true, state: 'Top' }, ...over });
+
+    it('de la previa al primer pitcheo: sí', () => {
+        assert.strictEqual(isPlayball(lectura({ state: 'preview', detailedState: 'Pre-Game', inning: null }), lectura({})), true);
+    });
+
+    it('del calentamiento (MLB ya lo da en vivo) al primer pitcheo: sí; el calentamiento solo, no', () => {
+        const calentamiento = lectura({ detailedState: 'Warmup', inning: null });
+        assert.strictEqual(isPlayball(lectura({ state: 'preview', detailedState: 'Pre-Game', inning: null }), calentamiento), false);
+        assert.strictEqual(isPlayball(calentamiento, lectura({})), true);
+    });
+
+    it('después de un inicio demorado por lluvia: sí', () => {
+        assert.strictEqual(isPlayball(lectura({ detailedState: 'Delayed Start: Rain', inning: null }), lectura({})), true);
+    });
+
+    it('un juego que ya iba, otro juego o la primera lectura: no', () => {
+        assert.strictEqual(isPlayball(lectura({}), lectura({})), false);
+        assert.strictEqual(isPlayball(lectura({ state: 'preview', detailedState: 'Pre-Game' }), lectura({ inning: { n: 3, ordinal: '3rd', isTop: true, state: 'Top' } })), false);
+        assert.strictEqual(isPlayball(lectura({ gamePk: 2, state: 'preview', detailedState: 'Pre-Game' }), lectura({})), false);
+        assert.strictEqual(isPlayball(null, lectura({})), false);
+    });
+
+    it('un rayo que baja desde arriba, distinto cada vez', () => {
+        const rayo = boltPath(400, 800);
+        assert.ok(rayo.startsWith('M'));
+        const ys = [...rayo.matchAll(/L-?\d+ (\d+)/g)].map((match) => Number(match[1]));
+        assert.ok(Math.max(...ys) > 800 * 0.4, `baja hasta ${Math.max(...ys)}`);
+        assert.notStrictEqual(boltPath(400, 800), rayo);
+    });
+}
+
 console.log('el terreno: quién va en cada lugar');
 {
     const persona = (id, name) => ({ id, name });

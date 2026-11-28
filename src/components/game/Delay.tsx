@@ -62,23 +62,33 @@ export const DelayPill: React.FC<{ delay: Delay; suffix?: string | null; solid?:
     );
 };
 
+/** El efecto en la pantalla del juego detenido que el botón del aviso quita o pone */
+export type DelayEffect = 'rain' | 'power' | 'storm' | 'fog';
+
+/** Sufijo del texto del botón según el efecto (delay.hideRain, delay.showStorm…), como la web */
+const EFFECT_WORD: Record<DelayEffect, string> = { rain: 'Rain', power: 'Power', storm: 'Storm', fog: 'Fog' };
+
 interface DelayBannerProps {
     delay: Delay;
     /** La entrada en que se detuvo (no va si todavía no empezaba) */
     inning?: { n?: number | null; isTop: boolean; state?: string | null } | null;
     /** Minutos de demora (info.delayMin), si los hay */
     minutes?: number | null;
-    /** La lluvia de la pantalla: si se está viendo y cómo quitarla o ponerla (null: no hay botón) */
-    rain?: { on: boolean; toggle: () => void } | null;
+    /**
+     * El efecto de la pantalla (lluvia, apagón, tormenta o niebla; por defecto lluvia): si se está viendo y cómo
+     * quitarlo o ponerlo (null: no hay botón)
+     */
+    rain?: { on: boolean; toggle: () => void; kind?: DelayEffect } | null;
     style?: StyleProp<ViewStyle>;
 }
 
-/** Aviso bajo la cabecera: por qué se detuvo, en qué entrada, los minutos (si MLB los da) y el botón de la lluvia */
+/** Aviso bajo la cabecera: por qué se detuvo, en qué entrada, los minutos (si MLB los da) y el botón del efecto */
 export const DelayBanner: React.FC<DelayBannerProps> = ({ delay, inning, minutes, rain, style }) => {
     const { t, i18n } = useTranslation();
     const { colors } = useTheme();
     const tone = useRainTone();
     const title = delayTitle(t, delay);
+    const effectLabel = rain ? t(`delay.${rain.on ? 'hide' : 'show'}${EFFECT_WORD[rain.kind ?? 'rain']}`) : '';
     const details = [!delay.start && inning?.n ? t('delay.stoppedAt', { inning: inningName(inning, i18n.language) }) : '', typeof minutes === 'number' && minutes > 0 ? t('delay.minutes', { count: minutes }) : ''].filter(Boolean).join(' · ');
     return (
         <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 12, borderRadius: radius.tile, borderWidth: 1, borderColor: tone.line, backgroundColor: tone.faint, paddingHorizontal: 14, paddingVertical: 12 }, style]}>
@@ -101,12 +111,12 @@ export const DelayBanner: React.FC<DelayBannerProps> = ({ delay, inning, minutes
                 <Pressable
                     onPress={rain.toggle}
                     accessibilityRole="button"
-                    accessibilityLabel={rain.on ? t('delay.hideRain') : t('delay.showRain')}
+                    accessibilityLabel={effectLabel}
                     hitSlop={6}
                     style={({ pressed }) => [{ flexShrink: 0, borderRadius: radius.pill, backgroundColor: colors.surface, paddingHorizontal: 12, paddingVertical: 8, opacity: pressed ? 0.8 : 1 }, shadow('card')]}
                 >
                     <Txt size={12} weight="bold" numberOfLines={1}>
-                        {rain.on ? t('delay.hideRain') : t('delay.showRain')}
+                        {effectLabel}
                     </Txt>
                 </Pressable>
             )}

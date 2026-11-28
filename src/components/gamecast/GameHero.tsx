@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { Pressable, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,13 +11,14 @@ import { teamDisplayName } from '../../lib/teams';
 import { usePreferences } from '../../state/preferences';
 import { useIsPro } from '../../lib/pro';
 import { useColors } from '../../theme/theme';
-import { fonts, inkOn, radius, shadow } from '../../theme/tokens';
+import { inkOn, radius, shadow } from '../../theme/tokens';
 import { ProBadge, Txt } from '../ui';
 import { teamTextLink } from '../stats/common';
-import { Odometer, PlusOne } from '../pro/kit';
+import { PlusOne } from '../pro/kit';
 import { PulseDot } from '../feed/PulseDot';
 import { DelayIcon, delayPillText, useRainTone } from '../game/Delay';
 import { useNow } from '../feed/useNow';
+import { RollingScore, ScoreFlash, useScoreChange } from './RollingScore';
 
 export interface HeroModel {
     state: GameState;
@@ -61,30 +62,29 @@ export const goBack = () => {
     else router.replace('/');
 };
 
-/** PRO: cuántas carreras acaban de entrar (para el «+N» del marcador) y un contador que sube con cada vez */
-const useRunJump = (score: number | null) => {
-    const [seen, setSeen] = useState(score);
-    const [jump, setJump] = useState({ count: 0, runs: 0 });
-    // Ajustar el estado cuando cambia el marcador (el patrón de React para «el valor anterior»)
-    if (score !== seen) {
-        setSeen(score);
-        if (score !== null && seen !== null && score > seen) setJump({ count: jump.count + 1, runs: score - seen });
-    }
-    return jump;
-};
-
-/** PRO: el marcador como odómetro (cada dígito rueda, 400 ms) con «+N» al anotar */
-const ProScore: React.FC<{ score: number; color: string; dim: boolean; end: boolean }> = ({ score, color, dim, end }) => {
-    const jump = useRunJump(score);
+/**
+ * El marcador grande de una mitad (como RollingScore de la web): al cambiar, el número viejo sube y el nuevo entra con
+ * rebote, y al anotar destella toda la mitad; en PRO, además, salta el «+N» (con la letra condensada del PRO). Un solo
+ * cambio (useScoreChange: nada al abrir el juego ni al pasar a otro) mueve las tres cosas a la vez. Va como hijo
+ * directo de la mitad: el destello la cubre entera.
+ */
+const HeroScore: React.FC<{ score: number; teamId: number; color: string; dim: boolean; end: boolean; pro: boolean }> = ({ score, teamId, color, dim, end, pro }) => {
+    const change = useScoreChange(score, teamId);
     return (
-        <View style={{ opacity: dim ? 0.6 : 1 }}>
-            <Odometer value={score} size={76} color={color} textStyle={{ fontFamily: fonts.condensed }} />
-            <PlusOne trigger={jump.count} style={{ top: -6, [end ? 'left' : 'right']: -30 }}>
-                <Txt size={20} weight="extrabold" color={color}>
-                    +{jump.runs}
-                </Txt>
-            </PlusOne>
-        </View>
+        <>
+            <ScoreFlash trigger={change.scored} />
+            <View style={{ opacity: dim ? 0.6 : 1 }}>
+                {/* El alto del PRO es el de su odómetro de antes (76 × 1,08): la cabecera no cambia de tamaño */}
+                <RollingScore value={score} change={change} color={color} lineHeight={pro ? 82 : 72} condensed={pro} end={end} />
+                {pro && (
+                    <PlusOne trigger={change.scored} style={{ top: -6, [end ? 'left' : 'right']: -30 }}>
+                        <Txt size={20} weight="extrabold" color={color}>
+                            +{change.runs}
+                        </Txt>
+                    </PlusOne>
+                )}
+            </View>
+        </>
     );
 };
 
@@ -167,12 +167,8 @@ export const GameHero: React.FC<{ model: HeroModel; onShare?: () => void }> = ({
                         <Star size={16} color={ink} fill={favorite ? ink : 'transparent'} style={{ opacity: favorite ? 1 : 0.5 }} />
                     </Pressable>
                 </View>
-                {showScores && pro ? (
-                    <ProScore score={team.score ?? 0} color={ink} dim={dim} end={end} />
-                ) : showScores ? (
-                    <Txt size={76} weight="extrabold" color={ink} tabular style={{ lineHeight: 72, opacity: dim ? 0.6 : 1 }}>
-                        {team.score ?? 0}
-                    </Txt>
+                {showScores ? (
+                    <HeroScore score={team.score ?? 0} teamId={team.id} color={ink} dim={dim} end={end} pro={pro} />
                 ) : (
                     <Txt size={30} weight="extrabold" color={ink} style={{ lineHeight: 32 }} {...teamTextLink(team.id)}>
                         {team.abbrev}
