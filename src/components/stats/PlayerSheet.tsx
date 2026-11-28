@@ -10,6 +10,8 @@ import { ChevronRight, Sparkles } from 'lucide-react-native';
 import { useLeague } from '../../state/league';
 import { localeFor, seasonLabel } from '../../lib/format';
 import { careerTotal, gameLine, usePlayer, type CareerRow, type GameLogRow, type PlayerDetail, type PlayersData } from '../../lib/stats';
+import { useRecentCount } from '../../lib/recentGames';
+import { RecentTotal } from './RecentTotal';
 import { useIsPro } from '../../lib/pro';
 import type { Leaders, Schedule, Standings, StandingRow } from '../../types';
 import { useColors } from '../../theme/theme';
@@ -365,11 +367,15 @@ const GameRow: React.FC<{ game: GameLogRow; role: 'B' | 'P'; first: boolean; onO
 const GameLog: React.FC<{ player: PlayerDetail; onOpenGame: (gamePk: number) => void }> = ({ player, onOpenGame }) => {
     const { t } = useTranslation();
     const [all, setAll] = useState(false);
+    const count = useRecentCount();
     if (!player.log.length) return null;
-    const games = all ? player.log : player.log.slice(0, 8);
+    // Los bateadores ven los juegos que se están midiendo (los escogen arriba); los lanzadores, los 8 de siempre
+    const base = player.role === 'B' ? count || player.log.length : 8;
+    const games = all ? player.log : player.log.slice(0, base);
     return (
         <View style={{ gap: 8 }} accessibilityLabel={t('statsPage.gameLog')}>
             <Txt eyebrow>{t('statsPage.gameLog')}</Txt>
+            {player.role === 'B' && <RecentTotal player={player} />}
             <Card padded={false} style={{ overflow: 'hidden' }}>
                 {games.map((game, index) => (
                     <GameRow key={game.gamePk} game={game} role={player.role} first={index === 0} onOpen={() => onOpenGame(game.gamePk)} />

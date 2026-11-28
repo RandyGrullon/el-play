@@ -12,6 +12,7 @@ import { doubleHeaderTags } from '../estadisticas/logic';
 import { MovingRow, StickyHeader, useRowWindow } from '../estadisticas/scroll';
 import { shortDate } from './format';
 import { TeamLink, teamTextLink } from '../../stats/common';
+import { RecentTotal } from '../../stats/RecentTotal';
 
 interface LogRow {
     gamePk: number;
@@ -209,6 +210,8 @@ export const GameLogPro: React.FC<{ player: PlayerDetail; pro?: PlayerPro; onOpe
     return (
         <View style={{ gap: 12 }}>
             <ModuleHeader title={t('pro.ficha.log.title')} />
+            {/* Bateadores: cuántos de sus últimos juegos medir, sumados (lo mismo que el Lite); la tabla sigue igual */}
+            {!pitcher && <RecentTotal player={player} />}
             <View onLayout={onLayout} accessibilityLabel={t('pro.ficha.log.caption', { count: shown.length, total: rows.length })} style={[{ borderRadius: radius.card, backgroundColor: colors.surface, borderWidth: 1, borderColor: alpha(colors.line, 0.06), overflow: 'hidden' }, shadow('card')]}>
                 <View style={{ flexDirection: 'row' }}>
                     {/* Juego: columna fija */}
