@@ -9,6 +9,7 @@ import { formatCountdown, formatShortDate, formatTime } from '../../lib/format';
 import { teamDisplayName } from '../../lib/teams';
 import { usePreferences } from '../../store/preferences';
 import { useNow } from '../../hooks/useNow';
+import { RollingScore, ScoreFlash } from './RollingScore';
 
 export interface HeroModel {
     state: GameState;
@@ -82,7 +83,8 @@ export const GameHero: React.FC<{ model: HeroModel; onShare?: () => void }> = ({
         const dim = model.state === 'final' && !team.isWinner;
         const favorite = favoriteTeamId === team.id;
         return (
-            <div className={`flex min-w-0 flex-1 flex-col justify-end px-4 pb-7 pt-16 ${align === 'end' ? 'items-end text-right' : ''}`} style={{ backgroundColor: team.color, color: ink }}>
+            <div className={`relative flex min-w-0 flex-1 flex-col justify-end px-4 pb-7 pt-16 ${align === 'end' ? 'items-end text-right' : ''}`} style={{ backgroundColor: team.color, color: ink }}>
+                {showScores && <ScoreFlash value={team.score ?? 0} teamId={team.id} />}
                 <span className={`mb-1 inline-flex max-w-full items-center gap-1 text-base font-bold ${align === 'end' ? 'flex-row-reverse' : ''}`}>
                     <Link to={`/equipo/${team.id}`} className="truncate underline-offset-2 hover:underline">
                         {teamDisplayName(team, i18n.language)}
@@ -98,7 +100,7 @@ export const GameHero: React.FC<{ model: HeroModel; onShare?: () => void }> = ({
                     </button>
                 </span>
                 {showScores ? (
-                    <span className={`text-[76px] font-extrabold leading-[0.9] tabular-nums ${dim ? 'opacity-60' : ''}`}>{team.score ?? 0}</span>
+                    <RollingScore value={team.score ?? 0} teamId={team.id} className={`text-[76px] font-extrabold leading-[0.9] tabular-nums ${dim ? 'opacity-60' : ''}`} />
                 ) : (
                     <span className="text-3xl font-extrabold leading-none">{team.abbrev}</span>
                 )}

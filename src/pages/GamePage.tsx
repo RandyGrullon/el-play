@@ -42,6 +42,10 @@ import { FieldButton } from '../components/field/FieldView';
 import { DelayBanner } from '../components/game/Delay';
 import { RainOverlay } from '../components/game/RainOverlay';
 import { BlackoutOverlay } from '../components/game/BlackoutOverlay';
+import { StormOverlay } from '../components/game/StormOverlay';
+import { FogOverlay } from '../components/game/FogOverlay';
+import { PlayballOverlay } from '../components/game/PlayballOverlay';
+import { isPlayball } from '../lib/playball';
 import { BottomSheet } from '../components/ui/BottomSheet';
 import { PlayerPhoto } from '../components/ui/PlayerPhoto';
 import { PlayerLink } from '../components/ui/PlayerLink';
@@ -361,6 +365,9 @@ export const GamePage: React.FC = () => {
     const previous = useRef<GameDetail | null>(null);
     const shown = useRef(new Set<string>());
     const [plays, setPlays] = useState<PlayEvent[]>([]);
+    // Empezó el juego mientras lo mirabas: se prenden las luces del play con «¡Playball!»
+    const [playball, setPlayball] = useState(false);
+    useEffect(() => setPlayball(false), [gamePk]);
     // Cuándo llegó la lectura anterior y si la app estuvo en segundo plano desde entonces
     const readAt = useRef(0);
     const wasHidden = useRef(false);
@@ -381,6 +388,7 @@ export const GamePage: React.FC = () => {
         readAt.current = now;
         wasHidden.current = false;
         const fresh = stale ? [] : forMode(newPlayEvents(previous.current, game), animationMode, favoriteTeamId, [game.away.id, game.home.id]).filter((play) => !shown.current.has(play.key));
+        if (!stale && animationMode !== 'off' && !reducedMotion && isPlayball(previous.current, game)) setPlayball(true);
         previous.current = game;
         if (!fresh.length) return;
         fresh.forEach((play) => shown.current.add(play.key));
@@ -389,7 +397,7 @@ export const GamePage: React.FC = () => {
             const next = [...queue, ...fresh];
             return next.length > 4 ? [next[0], ...next.slice(-3)] : next;
         });
-    }, [game, animationMode, favoriteTeamId]);
+    }, [game, animationMode, favoriteTeamId, reducedMotion]);
 
     // Repetir una jugada del historial (encima de la hoja abierta): una a la vez y con una pausa entre repeticiones, para
     // que tocar varias veces no la reinicie ni la ponga en cola. El candado es de esta pantalla de juego, en memoria.
@@ -463,14 +471,19 @@ export const GamePage: React.FC = () => {
     // Detenido (lluvia…) o con el inicio demorado: aviso bajo la cabecera y, con lluvia, a llover en toda la pantalla
     // (no con las animaciones apagadas ni si el sistema pide menos movimiento)
     const delay = game && game.state !== 'final' && !notPlayed ? delayOf(game.detailedState) : null;
-    const canRain = !!delay && isRainy(delay) && playAnimations && !reducedMotion;
-    // Falla eléctrica: el farol del techo (se quita con el mismo botón que la lluvia)
-    const canBlackout = !!delay && delay.reason === 'power' && playAnimations && !reducedMotion;
+    const effects = !!delay && playAnimations && !reducedMotion;
+    // Tormenta eléctrica: relámpagos con lluvia; niebla: bruma; falla eléctrica: las luces del play. Todo se quita con el
+    // mismo botón del aviso
+    const canStorm = effects && delay.reason === 'lightning';
+    const canRain = effects && (isRainy(delay) || canStorm);
+    const canFog = effects && delay.reason === 'fog';
+    const canBlackout = effects && delay.reason === 'power';
+    const effectKind = canStorm ? 'storm' : canFog ? 'fog' : canBlackout ? 'power' : 'rain';
     const toggleRain = () => {
         writeRainOff(gamePk, !rainOff);
         setRainOff(!rainOff);
     };
-    const delayNotice = game && delay ? <DelayBanner game={game} delay={delay} rain={canRain || canBlackout ? { on: !rainOff, toggle: toggleRain, kind: canBlackout ? 'power' : 'rain' } : null} /> : null;
+    const delayNotice = game && delay ? <DelayBanner game={game} delay={delay} rain={canRain || canFog || canBlackout ? { on: !rainOff, toggle: toggleRain, kind: effectKind } : null} /> : null;
 
     return (
         <PullToRefresh onRefresh={async () => { await query.refetch(); }}>
@@ -504,6 +517,9 @@ export const GamePage: React.FC = () => {
 
             <RainOverlay active={canRain && !rainOff} />
             <BlackoutOverlay active={canBlackout && !rainOff} />
+            <StormOverlay active={canStorm && !rainOff} />
+            <FogOverlay active={canFog && !rainOff} />
+            {playball && game && <PlayballOverlay away={game.away.abbrev} home={game.home.abbrev} onDone={() => setPlayball(false)} />}
 
             {/* La repetición va primero: lo que llegue en vivo mientras sale espera en su cola */}
             {replay ? (

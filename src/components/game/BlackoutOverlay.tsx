@@ -68,7 +68,7 @@ const Fixture: React.FC<{ x: number; y: number; state?: 'bad' | 'dead' }> = ({ x
     </g>
 );
 
-const Lamp: React.FC = () => (
+export const LightTower: React.FC = () => (
     <svg viewBox="0 0 120 104" width="150" height="130" aria-hidden="true">
         <rect x="56" y="0" width="8" height="40" fill="#2a2d36" />
         <rect x="8" y="36" width="104" height="6" rx="2" fill="#3a3e4b" />
@@ -107,7 +107,7 @@ export const BlackoutOverlay: React.FC<{ active: boolean }> = ({ active }) => {
             <div className="blackout-cone" />
             <div className="blackout-drop">
                 <div className="blackout-sway">
-                    <Lamp />
+                    <LightTower />
                 </div>
             </div>
         </div>,

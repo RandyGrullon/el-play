@@ -2154,7 +2154,14 @@
     "hideRain": "Hide rain",
     "showRain": "Show rain",
     "hidePower": "Turn the lights on",
-    "showPower": "See the blackout"
+    "showPower": "See the blackout",
+    "hideStorm": "Hide the storm",
+    "showStorm": "Show the storm",
+    "hideFog": "Hide the fog",
+    "showFog": "Show the fog"
+  },
+  "lights": {
+    "playball": "Play ball!"
   },
   "field": {
     "open": "See the field",
