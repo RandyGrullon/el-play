@@ -366,11 +366,29 @@ def known_photos(folder):
     return seen
 
 
+def manual_photo(pid, folder):
+    """Una foto real puesta a mano en avatares/fuentes/manuales/{id}.png|jpg|jpeg|webp (para los que MLB no tiene).
+    Cuadrada y con el encuadre de las de MLB: la gorra arriba al centro y la cara a media altura."""
+    manual = folder.parent / 'manuales'
+    return next((path for suffix in ('.png', '.jpg', '.jpeg', '.webp') if (path := manual / f'{pid}{suffix}').exists()), None)
+
+
 def fetch_photo(player, team_photos, folder, seen):
     """Guarda la foto en PNG sobre fondo gris (las recortadas traen transparencia) y dice de dónde salió; None si no hay
-    (tampoco cuenta la imagen de «sin foto» de MLB: con ella el modelo se inventaría la cara)"""
+    (tampoco cuenta la imagen de «sin foto» de MLB: con ella el modelo se inventaría la cara). La foto manual va primero."""
     target = folder / f"{player['id']}.png"
     meta = folder / f"{player['id']}.json"
+    manual = manual_photo(player['id'], folder)
+    if manual and not (meta.exists() and json.loads(meta.read_text(encoding='utf-8'))['fuente'] == 'manual' and target.stat().st_mtime >= manual.stat().st_mtime):
+        image = Image.open(manual).convert('RGBA')
+        background = Image.new('RGBA', image.size, (118, 118, 118, 255))
+        background.alpha_composite(image)
+        photo = background.convert('RGB')
+        photo.thumbnail((1024, 1024), Image.LANCZOS)
+        photo.save(target)
+        seen[photo_hash(photo)] = player['id']
+        meta.write_text(json.dumps({'fuente': 'manual', 'archivo': manual.name}), encoding='utf-8')
+        return 'manual'
     if target.exists() and meta.exists():
         if not generic_photo(Image.open(target), player['id'], seen):
             return json.loads(meta.read_text(encoding='utf-8'))['fuente']
@@ -409,20 +427,23 @@ def fetch_photo(player, team_photos, folder, seen):
 
 def without_old_logo(pid, source, photos_dir, folder):
     """La foto que va al modelo. En las de MLB (silo y milb) el frente de la gorra se desenfoca: si no, el modelo copia
-    el logo del equipo de Grandes Ligas (el pajarito de los Orioles, la S de Seattle, la NY de los Mets). La cara queda
-    igual: el logo va arriba del ala y los ojos bastante más abajo."""
+    el logo del equipo de Grandes Ligas (el pajarito de los Orioles, la S de Seattle, la NY de los Mets). También el
+    pecho del lado izquierdo de la foto, donde va el logo de Nike de los uniformes de MLB (si no, sale en la camiseta
+    nueva). La cara queda igual: el logo de la gorra va arriba del ala y los ojos bastante más abajo."""
     photo = photos_dir / f'{pid}.png'
-    if source not in ('silo', 'milb'):
+    # Las manuales también suelen traer la gorra de Grandes Ligas (y van con el mismo encuadre)
+    if source not in ('silo', 'milb', 'manual'):
         return photo
     target = folder / f'{pid}.png'
     if not target.exists() or target.stat().st_mtime < photo.stat().st_mtime:
         image = Image.open(photo).convert('RGB')
         width, height = image.size
-        box = (int(width * 0.30), int(height * 0.01), int(width * 0.70), int(height * 0.27))
-        region = image.crop(box).filter(ImageFilter.GaussianBlur(radius=width * 0.045))
-        mask = Image.new('L', (box[2] - box[0], box[3] - box[1]), 0)
-        ImageDraw.Draw(mask).ellipse((0, 0, mask.width - 1, mask.height - 1), fill=255)
-        image.paste(region, box[:2], mask.filter(ImageFilter.GaussianBlur(radius=width * 0.02)))
+        for left, top, right, bottom in ((0.30, 0.01, 0.70, 0.27), (0.06, 0.74, 0.38, 0.97)):
+            box = (int(width * left), int(height * top), int(width * right), int(height * bottom))
+            region = image.crop(box).filter(ImageFilter.GaussianBlur(radius=width * 0.045))
+            mask = Image.new('L', (box[2] - box[0], box[3] - box[1]), 0)
+            ImageDraw.Draw(mask).ellipse((0, 0, mask.width - 1, mask.height - 1), fill=255)
+            image.paste(region, box[:2], mask.filter(ImageFilter.GaussianBlur(radius=width * 0.02)))
         image.save(target)
     return target
 
@@ -647,7 +668,10 @@ def main():
     # Qué toca: los marcados para rehacer, los de --solo, el piloto (el primero con foto de cada equipo) o todo lo que falte
     def finished(pid):
         status = manifest.get(pid, {}).get('status')
-        return status in ('rechazada', 'sin-foto') or status == 'ok' and (out_dir / f'{pid}.webp').exists()
+        # Al que no tenía foto y ahora tiene una manual se le hace el retrato
+        if status == 'sin-foto':
+            return not manual_photo(pid, photos_dir)
+        return status == 'rechazada' or status == 'ok' and (out_dir / f'{pid}.webp').exists()
 
     if redo:
         # Pueden ser de otra temporada: se toman del manifiesto
