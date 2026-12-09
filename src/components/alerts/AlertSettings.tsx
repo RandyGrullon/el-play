@@ -1,11 +1,13 @@
 // Más → «Avisos» (igual que AlertSettings de MorePage en la web): qué avisos quiere y si llegan con la app cerrada.
 // En el teléfono, los de 10 minutos antes y el playball se programan y llegan con la app cerrada; los de cada jugada
-// (carreras, cambio de ventaja, jonrones y hits), el resultado final y el juego sin hit salen cuando la app ve el juego
-// (falta el push del servidor para que lleguen con la app cerrada). Un interruptor por tipo, en el orden de ALERT_KINDS.
+// (carreras, cambio de ventaja, jonrones y hits), el resultado final y el juego sin hit llegan con la app cerrada si el
+// servidor los manda (hooks/useRemotePush.ts: hace falta un build conectado a EAS); si no, salen cuando la app ve el juego.
+// Un interruptor por tipo, en el orden de ALERT_KINDS.
 import React, { useEffect, useState } from 'react';
 import { Linking, Pressable, View } from 'react-native';
 import { useTranslation } from 'react-i18next';
 import { ALERT_KINDS } from '../../lib/gameAlerts';
+import { useRemotePushStatus } from '../../hooks/useRemotePush';
 import { ensurePermission, usePreferences } from '../../state/preferences';
 import { useColors } from '../../theme/theme';
 import { Card, Txt } from '../ui';
@@ -31,7 +33,9 @@ export const AlertSettings: React.FC = () => {
             alive = false;
         };
     }, []);
-    const status = checked ? STATUS[permission] : 'checking';
+    const remote = useRemotePushStatus();
+    // Con el permiso dado: si el servidor ya avisa con la app cerrada, todos llegan; si no, solo los programados
+    const status = !checked ? 'checking' : permission === 'granted' ? (remote === 'on' ? 'remote' : remote === 'checking' ? 'checking' : 'on') : STATUS[permission];
 
     const enable = async () => {
         setBusy(true);

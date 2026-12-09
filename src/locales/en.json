@@ -618,6 +618,7 @@
     "closed": "With the app closed",
     "status": {
       "checking": "…",
+      "remote": "On: you'll get them even with the app closed.",
       "on": "The 10-minute and play ball alerts arrive even with the app closed. Final scores, no-hitters and play-by-play alerts, for now, only while the app is open.",
       "off": "Tap to turn them on: your phone will ask for permission.",
       "blocked": "They are blocked in your phone settings for El Play.",

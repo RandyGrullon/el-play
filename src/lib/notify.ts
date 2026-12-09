@@ -2,6 +2,8 @@
 // lo ya avisado: cada aviso sale una sola vez aunque lo vean dos partes de la app (los avisos de Más y el «Seguir en
 // segundo plano» PRO) o se vuelva a abrir la app. Si no salió (sin permiso), no se marca y se intenta en la próxima
 // lectura, como en la web.
+// Con los avisos del servidor activos (hooks/useRemotePush.ts) el final, el juego sin hit y las jugadas los manda el
+// servidor, con la app abierta o cerrada: los de useGameAlerts no salen aquí, así no llegan dos veces.
 import { Platform } from 'react-native';
 import * as Notifications from 'expo-notifications';
 // Los enums con import propio: el plugin import/namespace de ESLint no los ve dentro de Notifications
@@ -28,6 +30,25 @@ const markNotified = (key: string) => {
     writeJson(NOTIFIED_KEY, notified);
 };
 
+// ---------------------------------------------------------------- avisos del servidor (useRemotePush)
+
+let remote = false;
+/** El servidor tiene la suscripción de este teléfono: él manda el final, el juego sin hit y las jugadas */
+export const setRemoteAlerts = (on: boolean) => {
+    remote = on;
+};
+export const remoteAlertsOn = () => remote;
+
+/**
+ * Llegó con la app abierta un aviso del servidor con esta clave (la misma de la app: final-123, noHitter-123-669): sale
+ * si nadie lo avisó todavía (p. ej. «Seguir el juego» del PRO) y queda marcado. Devuelve si debe salir.
+ */
+export const claimNotified = (key: string) => {
+    if (wasNotified(key)) return false;
+    markNotified(key);
+    return true;
+};
+
 /** Crea (o renombra con el idioma de ahora) el canal de Android: sin canal, Android 13+ no pide el permiso */
 export const ensureChannel = async () => {
     if (Platform.OS !== 'android') return;
@@ -45,8 +66,13 @@ export const alertsAllowed = async () => {
     }
 };
 
-/** Aviso inmediato; data: lo que abre al tocarlo ({ gamePk } o { screen: 'fantasy' }, ver useAlertTaps). Devuelve si salió */
+/**
+ * Aviso inmediato; data: lo que abre al tocarlo ({ gamePk } o { screen: 'fantasy' }, ver useAlertTaps). Devuelve si salió.
+ * Los de un juego ({ gamePk }, los de useGameAlerts) no salen si el servidor ya los manda (y no se marcan: así el aviso
+ * del servidor sale aunque llegue con la app abierta).
+ */
 export const postNow = async (title: string, body: string, data: Record<string, string | number>) => {
+    if (remote && 'gamePk' in data) return false;
     if (!(await alertsAllowed())) return false;
     await ensureChannel();
     await Notifications.scheduleNotificationAsync({ content: { title, body, data }, trigger: Platform.OS === 'android' ? { channelId: CHANNEL } : null });

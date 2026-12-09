@@ -229,6 +229,42 @@ Cómo se actualiza: el widget **no busca datos solo**; muestra lo último que le
 
 En Android, los widgets de `expo-widgets` 58 todavía no pueden abrir la app (los botones solo le avisan a la app si está abierta), así que por ahora el widget es solo del iPhone.
 
+### Avisos con la app cerrada (push del servidor)
+
+Sin esto, en el teléfono solo llegan con la app cerrada los de **10 minutos antes** y el **playball** (se programan en el teléfono); el resultado final, el juego sin hit y los de cada jugada salen solo con la app abierta. Con esto llegan todos, como en la web. El servidor (`elplay.grullonb.com`) ya está listo y usa la misma tabla de Supabase que la web: **no hay SQL nuevo**. En Expo Go no funciona; hace falta un build.
+
+1. **Conectar el proyecto a EAS** (paso 4.2, si no lo has hecho): `npx eas-cli@latest init`. Pone `extra.eas.projectId` en `app.json`; sin eso la app no hace nada nuevo. Guarda `app.json` en git.
+2. **Android (Firebase):**
+   1. En [console.firebase.google.com](https://console.firebase.google.com) crea un proyecto (o usa uno tuyo) → **Agregar app → Android** con el paquete `com.grullonb.elplay`.
+   2. Descarga `google-services.json`, ponlo en la raíz de `el-play-app` y agrega en `app.json`, dentro de `"android"`: `"googleServicesFile": "./google-services.json"`. Ese archivo no es secreto (Expo dice que se puede guardar en git).
+   3. En Firebase → **Configuración del proyecto → Cuentas de servicio → Generar nueva clave privada**. Ese JSON **sí es secreto**: guárdalo fuera del repo y nunca lo subas a git.
+   4. Súbelo a EAS:
+
+      ```bash
+      npx eas-cli@latest credentials
+      ```
+
+      **Android** → el perfil con el que compilas (`preview`) → **Google Service Account** → **Manage your Google Service Account Key for Push Notifications (FCM V1)** → **Set up…** → **Upload a new service account key** → escoge el JSON del paso 3. Después puedes borrarlo de la PC.
+3. **iPhone (APNs):** hace falta la cuenta de Apple Developer. En el primer `eas build` para iOS, cuando pregunte por los push, responde **Yes** y deja que EAS genere la llave. Si ya compilaste antes:
+
+   ```bash
+   npx eas-cli@latest credentials
+   ```
+
+   **iOS** → el perfil → **Push Notifications: Manage your Apple Push Notifications Key** → **Set up…** → que EAS la genere.
+4. **Build nuevo** (cambió `app.json`: un `eas update` no alcanza):
+
+   ```bash
+   npx eas-cli@latest build --profile preview --platform android
+   ```
+
+   Y lo mismo con `--platform ios` cuando toque el iPhone.
+5. **Probar:** abre la app, da el permiso de avisos y entra a **Más → Avisos**: debe decir **«Activos: te llegan aunque la app esté cerrada.»** Ponle la campana a un juego en vivo, cierra la app del todo y espera una carrera o el final.
+
+Si no llega nada: en Vercel → Logs busca `[expo]`. `InvalidCredentials` = falta la llave del paso 2 o 3 en EAS; `UNAUTHORIZED` = en expo.dev está encendido *enhanced push security*: crea un token de acceso en expo.dev y ponlo en Vercel como `EXPO_ACCESS_TOKEN` (es secreto: solo en Vercel, nunca en el código). Si en Más dice todavía el texto de «por ahora, solo con la app abierta», el build no trae el `projectId`, falta `google-services.json` (Android) o el servidor todavía no tiene la versión que acepta la app.
+
+Cómo se evita que un aviso llegue dos veces: los de 10 minutos antes y el playball los sigue programando el teléfono (al servidor se le piden apagados); el final, el juego sin hit y las jugadas los manda solo el servidor, con la app abierta o cerrada (la app deja de sacarlos ella misma mientras el servidor tenga la suscripción). Con la app abierta, si «Seguir el juego» del PRO ya avisó el mismo final o juego sin hit, el del servidor no sale.
+
 ---
 
 ## 5. Cada vez que haya cambios: actualizar sin reinstalar

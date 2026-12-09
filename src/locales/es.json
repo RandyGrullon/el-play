@@ -618,6 +618,7 @@
     "closed": "Con la app cerrada",
     "status": {
       "checking": "…",
+      "remote": "Activos: te llegan aunque la app esté cerrada.",
       "on": "Los de 10 minutos antes y el playball te llegan aunque la app esté cerrada. El resultado final, el juego sin hit y los de cada jugada, por ahora, solo con la app abierta.",
       "off": "Toca para activarlos: el teléfono te va a pedir permiso.",
       "blocked": "Están bloqueados en los ajustes del teléfono para El Play.",
