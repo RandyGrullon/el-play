@@ -1,6 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
     alignSeries,
+    badgeOf,
     betterSide,
     binIndex,
     compareLineups,
@@ -8,7 +9,9 @@ import {
     formCompare,
     histogram,
     idealTeam,
+    isFiltered,
     isGap,
+    lineupStatuses,
     lockGroups,
     movementOf,
     partsTotal,
@@ -18,6 +21,8 @@ import {
     ranked,
     replayParts,
     replaySteps,
+    scoutOptions,
+    scoutingDay,
     standingRows,
     startersOf,
     streakOf,
@@ -26,9 +31,10 @@ import {
     teamFormOf,
     teamGamesOf,
     topPercent,
+    withoutPlayer,
     type ReplayAtBat
 } from './fantasy';
-import { RULES, playerScore, type DayEntry, type FantasyDay, type FantasyPlayer } from '../fantasy';
+import { RULES, addPlayer, getStore, playerScore, replacePlayer, resetUndo, rulesOf, setCaptain, setStoreOwner, undoLast, undoState, type DayEntry, type FantasyDay, type FantasyPlayer } from '../fantasy';
 
 // Fantasy PRO (parte «Fantasy y fanáticos»): la lógica pura de las pantallas, con líneas reales de LIDOM del 16-10-2026.
 const SCORING: FantasyDay['scoring'] = {
@@ -89,6 +95,16 @@ describe('desglose de puntos', () => {
         expect(pointParts({ role: 'B', line: null }, SCORING)).toEqual([]);
     });
 
+    it('con las claves de las reglas v2 (hbp, strikeout) da lo mismo', () => {
+        const v2 = rulesOf({ scoring: SCORING }).scoring;
+        expect(v2.batter.hbp).toBe(2);
+        const line = { role: 'B' as const, line: { ab: 4, h: 1, d: 0, t: 0, hr: 0, r: 2, rbi: 0, bb: 0, hbp: 1, sb: 0, k: 2 } };
+        expect(partsTotal(pointParts(line, v2))).toBe(partsTotal(pointParts(line, SCORING)));
+        expect(pointParts(line, v2).map((part) => part.key)).toEqual(['single', 'run', 'hitByPitch', 'strikeOut']);
+        const pitcher = { role: 'P' as const, line: { ip: '2.0', outs: 6, k: 3, er: 0, h: 1, bb: 0, w: 0, sv: 0 } };
+        expect(partsTotal(pointParts(pitcher, v2))).toBe(11.5);
+    });
+
     it('robos, golpeados, bases por bolas del lanzador y salvados', () => {
         expect(partsTotal(pointParts({ role: 'B', line: { ab: 4, h: 1, d: 0, t: 0, hr: 0, r: 2, rbi: 0, bb: 0, hbp: 1, sb: 0, k: 2 } }, SCORING))).toBe(7);
         expect(partsTotal(pointParts({ role: 'B', line: { ab: 3, h: 1, d: 1, t: 0, hr: 0, r: 1, rbi: 0, bb: 0, hbp: 0, sb: 1, k: 0 } }, SCORING))).toBe(12);
@@ -97,18 +113,36 @@ describe('desglose de puntos', () => {
     });
 });
 
+/** Un día con sus juegos (por defecto, uno terminado por cada gamePk de los peloteros) */
+const dayWith = (players: FantasyPlayer[], extra: Partial<FantasyDay> = {}): FantasyDay => ({
+    league: 'lidom',
+    date: '2026-10-16',
+    games: [...new Set(players.map((item) => item.gamePk))].map((gamePk) => game(gamePk, 900 + gamePk, 950 + gamePk, 'final', '2026-10-16T23:00:00Z')),
+    teams: {},
+    players,
+    scoring: SCORING,
+    ...extra
+});
+
 describe('proyección y equipo ideal', () => {
-    it('la proyección es el promedio por juego, ×1.5 el capitán, y sin promedio no se inventa', () => {
-        const day = { players: [player(1, 10, 1, 0), player(2, 11, 1, 0), player(3, 12, 1, 0, 'P')] };
-        const ppg: Record<number, number | null> = { 1: 9.6, 2: 8.8, 3: null };
-        const projection = projectionOf(day, { lineup: [1, 2, 3, 99], captain: 1 }, (id) => ppg[id]);
-        expect(projection.byId).toEqual({ 1: 14.4, 2: 8.8, 3: null });
-        expect(projection).toMatchObject({ total: 23.2, known: 2, count: 3 });
+    it('la proyección es la del servidor, ×1.5 el capitán, sin proyección no se inventa y un pospuesto no suma', () => {
+        const players = [player(1, 10, 1, 0, 'B', { proj: 9.6 }), player(2, 11, 1, 0, 'B', { proj: 8.8 }), player(3, 12, 1, 0, 'P'), player(4, 13, 2, 0, 'B', { proj: 7 })];
+        const day = dayWith(players);
+        day.games[1] = { ...day.games[1], state: 'preview', status: 'postponed' };
+        const projection = projectionOf(day, { lineup: [1, 2, 3, 4, 99], captain: 1 });
+        expect(projection.byId).toEqual({ 1: 14.4, 2: 8.8, 3: null, 4: 7 });
+        // 9.6 × 1.5 + 8.8 (el 4 está pospuesto: no suma), igual que projectedPoints del Lite
+        expect(projection).toMatchObject({ total: 23.2, known: 3, count: 4 });
+    });
+
+    it('la corona de la proyección es la del día (reglas v2)', () => {
+        const day = dayWith([player(1, 10, 1, 0, 'B', { proj: 10 })], { rules: { captain: 2 } });
+        expect(projectionOf(day, { lineup: [1], captain: 1 })).toMatchObject({ byId: { 1: 20 }, total: 20 });
     });
 
     it('el ideal respeta 5 + 1 y máximo 2 por equipo, y escoge bien al capitán', () => {
-        const day = {
-            players: [
+        const day = dayWith(
+            [
                 player(1, 10, 1, 30),
                 player(2, 10, 1, 29),
                 player(3, 10, 1, 28),
@@ -119,8 +153,10 @@ describe('proyección y equipo ideal', () => {
                 player(8, 10, 1, 40, 'P'),
                 player(9, 11, 1, 20, 'P'),
                 player(10, 15, 3, 50, 'B', { played: false })
-            ]
-        };
+            ],
+            // Tres juegos: el máximo por equipo del día es 2
+            { games: [game(1, 10, 11, 'final', '2026-10-16T23:00:00Z'), game(2, 12, 13, 'final', '2026-10-16T23:00:00Z'), game(3, 14, 15, 'final', '2026-10-16T23:00:00Z')] }
+        );
         const ideal = idealTeam(day)!;
         const perTeam = new Map<number, number>();
         for (const item of ideal.players) perTeam.set(item.teamId, (perTeam.get(item.teamId) ?? 0) + 1);
@@ -135,12 +171,35 @@ describe('proyección y equipo ideal', () => {
         expect(ideal.pool).toBe(9);
     });
 
+    it('con créditos, el ideal no se pasa del presupuesto del día', () => {
+        const priced = (id: number, teamId: number, points: number, price: number, role: 'B' | 'P' = 'B') => player(id, teamId, teamId, points, role, { price });
+        const players = [
+            priced(1, 1, 40, 12),
+            priced(2, 2, 38, 12),
+            priced(3, 3, 36, 12),
+            priced(4, 4, 30, 6),
+            priced(5, 5, 20, 5),
+            priced(6, 6, 18, 5),
+            priced(7, 7, 16, 4),
+            priced(8, 8, 25, 12, 'P'),
+            priced(9, 9, 15, 4, 'P')
+        ];
+        const ideal = idealTeam(dayWith(players, { rules: { budget: 40 } }))!;
+        expect(ideal.cost).toBeLessThanOrEqual(40);
+        expect(ideal.players.reduce((sum, item) => sum + (item.price ?? 0), 0)).toBe(ideal.cost);
+        // Sin tope saldrían los tres de 12: con 40 créditos no caben
+        expect(ideal.players.filter((item) => (item.price ?? 0) === 12).length).toBeLessThan(3);
+        const free = idealTeam(dayWith(players, { rules: { budget: null } }))!;
+        expect(free.total).toBeGreaterThan(ideal.total);
+    });
+
     it('es el mejor posible (comparado con todas las combinaciones en un día pequeño)', () => {
         let seed = 7;
         const rand = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
         for (let round = 0; round < 15; round++) {
-            const players = Array.from({ length: 11 }, (_, i) => player(i + 1, 20 + Math.floor(rand() * 4), 1, Math.round((rand() * 40 - 5) * 2) / 2, i < 3 ? 'P' : 'B'));
-            const ideal = idealTeam({ players })!;
+            // Puntos positivos: el optimizador no escoge a quien resta (igual que el Lite)
+            const players = Array.from({ length: 11 }, (_, i) => player(i + 1, 20 + Math.floor(rand() * 4), 1, Math.round((rand() * 40 + 0.5) * 2) / 2, i < 3 ? 'P' : 'B'));
+            const ideal = idealTeam(dayWith(players, { games: [game(1, 20, 21, 'final', '2026-10-16T23:00:00Z'), game(2, 22, 23, 'final', '2026-10-16T23:00:00Z')] }))!;
             const batters = players.filter((item) => item.role === 'B');
             const pitchers = players.filter((item) => item.role === 'P');
             let best = -Infinity;
@@ -221,6 +280,23 @@ describe('día: cierres, titulares y forma de los equipos', () => {
     it('titulares solo de alineaciones publicadas', () => {
         expect([...startersOf({ league: 'lidom', date: 'x', games: [{ gamePk: 1, state: 'preview', away: [5, 6], home: null }], posted: 1, updatedAt: '' })]).toEqual([5, 6]);
         expect(startersOf(undefined).size).toBe(0);
+        // La esperada (la del último juego) no es titular confirmado
+        const lineups = { league: 'lidom' as const, date: 'x', games: [{ gamePk: 1, state: 'preview', away: [5], home: [7], source: { away: 'official' as const, home: 'expected' as const } }], posted: 1, updatedAt: '' };
+        expect([...startersOf(lineups)]).toEqual([5]);
+    });
+
+    it('cómo llega cada bateador según las alineaciones: confirmado, esperado o banca', () => {
+        const day = {
+            games: [game(1, 10, 11, 'preview', '2026-10-17T23:00:00Z'), game(2, 12, 13, 'preview', '2026-10-17T23:00:00Z')],
+            players: [player(5, 10, 1, 0), player(6, 10, 1, 0), player(7, 11, 1, 0), player(8, 11, 1, 0, 'P'), player(9, 12, 2, 0)]
+        };
+        const lineups = { league: 'lidom' as const, date: 'x', games: [{ gamePk: 1, state: 'preview', away: [5], home: [7], source: { away: 'official' as const, home: 'expected' as const } }], posted: 1, updatedAt: '' };
+        const statuses = lineupStatuses(day, lineups);
+        expect(Object.fromEntries(statuses)).toEqual({ 5: 'confirmed', 6: 'bench', 7: 'expected' });
+        // El lanzador y los de un juego sin lista no salen
+        expect(statuses.has(8)).toBe(false);
+        expect(statuses.has(9)).toBe(false);
+        expect(lineupStatuses(day, undefined).size).toBe(0);
     });
 
     it('récord, últimos 10, racha y diferencia de carreras con el mejor de cada uno', () => {
@@ -234,6 +310,81 @@ describe('día: cierres, titulares y forma de los equipos', () => {
         expect(formCompare(forms.get(670), forms.get(672))).toEqual({ record: null, last10: null, streak: null, runDiff: 'home' });
         expect(betterSide(-11, -3)).toBe('home');
         expect(betterSide(null, 2)).toBeNull();
+    });
+});
+
+describe('«Escoge peloteros» del PRO', () => {
+    it('ofrece «Me alcanza» solo con créditos y el % elegido solo cuando ya se sabe', () => {
+        const withProj = dayWith([player(1, 10, 1, 0, 'B', { proj: 8, price: 6 })], { rules: { budget: 50 } });
+        expect(scoutOptions(withProj, false)).toEqual({ affordable: true, sorts: ['proj', 'value', 'price', 'ppg', 'last5'], defaultSort: 'proj' });
+        const noProj = dayWith([player(1, 10, 1, 0)], { rules: { budget: null } });
+        expect(scoutOptions(noProj, true)).toEqual({ affordable: false, sorts: ['proj', 'value', 'price', 'ppg', 'last5', 'owned'], defaultSort: 'ppg' });
+    });
+
+    it('filtros puestos, el equipo sin el que sale y la insignia de cada fila', () => {
+        const base = { search: '', available: true, affordable: false, starters: false, gamePk: null, teamId: null };
+        expect(isFiltered(base)).toBe(false);
+        expect(isFiltered({ ...base, available: false })).toBe(true);
+        expect(isFiltered({ ...base, teamId: 10 })).toBe(true);
+        expect(withoutPlayer({ lineup: [1, 2, 3], captain: 2 }, { id: 2 })).toEqual({ lineup: [1, 3], captain: null });
+        expect(withoutPlayer({ lineup: [1, 2, 3], captain: 1 }, { id: 2 })).toEqual({ lineup: [1, 3], captain: 1 });
+        const same = { lineup: [1], captain: null };
+        expect(withoutPlayer(same, null)).toBe(same);
+        expect(badgeOf({ status: 'confirmed', locked: false })).toBe('confirmed');
+        expect(badgeOf({ status: 'confirmed', locked: true })).toBe('started');
+        expect(badgeOf({ status: 'postponed', locked: false })).toBe('postponed');
+        expect(badgeOf({ status: 'dnp', locked: true })).toBe('dnp');
+    });
+
+    it('el día del selector toma los últimos 5 de la forma PRO y el estado de las alineaciones si el día no los trae', () => {
+        const day = dayWith([player(1, 10, 1, 0), player(2, 10, 1, 0, 'B', { last5: [1, 2], status: 'bench' }), player(3, 11, 1, 0)]);
+        const form = { 1: [3, 9, -1].map((pts, index) => ({ date: `2026-10-1${5 - index}`, gamePk: 100 + index, pts })), 2: [{ date: '2026-10-15', gamePk: 100, pts: 50 }] };
+        const scouting = scoutingDay(day, form, new Map([[1, 'confirmed' as const], [2, 'confirmed' as const]]));
+        // Del más viejo al más nuevo (como `last5` del servidor)
+        expect(scouting.players[0]).toMatchObject({ last5: [-1, 9, 3], status: 'confirmed' });
+        // Lo que trae el día manda
+        expect(scouting.players[1]).toMatchObject({ last5: [1, 2], status: 'bench' });
+        expect(scouting.players[2]).toBe(day.players[2]);
+        expect(scoutingDay(day, undefined, new Map())).toBe(day);
+    });
+});
+
+describe('«Cambiar» a uno por otro', () => {
+    const KEY = 'lidom:2099-10-17';
+    beforeEach(() => {
+        setStoreOwner('test-pro-cambiar');
+        resetUndo();
+    });
+    afterEach(() => {
+        localStorage.removeItem('el-play-fantasy-v1:test-pro-cambiar');
+        setStoreOwner(null);
+    });
+
+    it('sale uno, entra otro con su corona y «Deshacer» lo vuelve atrás de una vez', () => {
+        const NOW = Date.parse('2099-10-17T20:00:00Z');
+        const players = [player(1, 10, 1, 0, 'B', { price: 8 }), player(2, 11, 1, 0, 'B', { price: 6 }), player(3, 12, 2, 0, 'B', { price: 7 })];
+        const day = dayWith(players, { date: '2099-10-17', games: [game(1, 10, 11, 'preview', '2099-10-17T23:00:00Z'), game(2, 12, 13, 'preview', '2099-10-17T23:30:00Z')], rules: { budget: 14 } });
+        addPlayer(day, { lineup: [], captain: null, picks: {}, savedAt: 0 }, players[0]);
+        addPlayer(day, getStore()[KEY], players[1]);
+        setCaptain(day, getStore()[KEY], players[0]);
+        const before = getStore()[KEY];
+        expect(before).toMatchObject({ lineup: [1, 2], captain: 1 });
+        // Con 8 + 6 = 14 de 14, el 3 (7) solo cabe si sale el 1 (8)
+        expect(replacePlayer(day, before, players[1], players[2], NOW)).toBe(false);
+        expect(replacePlayer(day, before, players[0], players[2], NOW)).toBe(true);
+        expect(getStore()[KEY]).toMatchObject({ lineup: [2, 3], captain: 3 });
+        expect(undoState(day, getStore()[KEY], NOW)).toEqual({ kind: 'add', playerId: 3 });
+        expect(undoLast(day, NOW)).toBe(true);
+        expect(getStore()[KEY]).toMatchObject({ lineup: [1, 2], captain: 1 });
+    });
+
+    it('no cambia a uno cuyo juego ya empezó', () => {
+        const LATER = Date.parse('2099-10-17T23:10:00Z');
+        const players = [player(1, 10, 1, 0), player(3, 12, 2, 0)];
+        const day = dayWith(players, { date: '2099-10-17', games: [game(1, 10, 11, 'preview', '2099-10-17T23:00:00Z'), game(2, 12, 13, 'preview', '2099-10-17T23:30:00Z')] });
+        addPlayer(day, { lineup: [], captain: null, picks: {}, savedAt: 0 }, players[0]);
+        expect(replacePlayer(day, getStore()[KEY], players[0], players[1], LATER)).toBe(false);
+        expect(getStore()[KEY].lineup).toEqual([1]);
     });
 });
 

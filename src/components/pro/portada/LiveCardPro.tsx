@@ -10,6 +10,7 @@ import { inningName, stateName } from '../../../lib/baseball';
 import { usePrefetchGame } from '../../../lib/queries';
 import { teamDisplayName } from '../../../lib/teams';
 import { teamFill, type PortadaGame } from '../../../lib/pro/portada';
+import { FieldButton } from '../../field/FieldView';
 import { Gauge, MOTION_MS, Odometer, PlusOne, motionStyle, shortName, useMotion } from '../kit';
 import { Linescore } from './Linescore';
 import { ProbBar, ProbStrip } from './ProbCharts';
@@ -159,7 +160,10 @@ export const LiveCardPro: React.FC<LiveCardProps> = ({ game, summary, loading = 
                 </span>
                 {!between && live.inning ? (
                     <>
-                        <Diamond runners={live.runners} />
+                        {/* Las bases abren el terreno con las caras de los que están en juego (el toque no abre el juego) */}
+                        <FieldButton gamePk={game.gamePk} runners={live.runners} size={38}>
+                            <Diamond runners={live.runners} />
+                        </FieldButton>
                         <Outs outs={live.outs} />
                         <span role="img" aria-label={t('pro.portada.live.count', { balls: live.balls, strikes: live.strikes })} className="shrink-0 font-condensed text-xl font-bold tabular-nums">
                             {live.balls}-{live.strikes}

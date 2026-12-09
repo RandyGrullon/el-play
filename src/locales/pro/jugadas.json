@@ -35,12 +35,16 @@
     "end_other": "Final · {{count}} turnos",
     "half": {
       "title": "{{inning}} · {{team}} {{runs}} C, {{hits}} H",
-      "aria": "{{half}} de la {{inning}}: {{team}}, {{runs}} carreras y {{hits}} hits",
+      "aria": "{{half}} de la {{inning}}: {{team}}, {{runs}} y {{hits}}",
       "top": "Alta",
       "bottom": "Baja",
       "now": "en juego",
       "vs_one": "vs {{pitchers}} · {{count}} turno",
-      "vs_other": "vs {{pitchers}} · {{count}} turnos"
+      "vs_other": "vs {{pitchers}} · {{count}} turnos",
+      "runs_one": "{{count}} carrera",
+      "runs_other": "{{count}} carreras",
+      "hits_one": "{{count}} hit",
+      "hits_other": "{{count}} hits"
     },
     "summary": {
       "oneTwoThree": "1-2-3 de {{pitcher}} con {{count}} pitcheos",
@@ -205,6 +209,12 @@
       "error": "Error · {{name}}",
       "errorThrow": "Error · {{name}} (tiro)",
       "all": "Jugada a jugada y box completo"
+    },
+    "count": {
+      "plays_one": "{{count}} turno",
+      "plays_other": "{{count}} turnos",
+      "scoring_one": "{{count}} anotadora",
+      "scoring_other": "{{count}} anotadoras"
     }
   },
   "en": {
@@ -243,12 +253,16 @@
     "end_other": "Final · {{count}} PA",
     "half": {
       "title": "{{inning}} · {{team}} {{runs}} R, {{hits}} H",
-      "aria": "{{half}} of the {{inning}}: {{team}}, {{runs}} runs and {{hits}} hits",
+      "aria": "{{half}} of the {{inning}}: {{team}}, {{runs}} and {{hits}}",
       "top": "Top",
       "bottom": "Bottom",
       "now": "now",
       "vs_one": "vs {{pitchers}} · {{count}} PA",
-      "vs_other": "vs {{pitchers}} · {{count}} PA"
+      "vs_other": "vs {{pitchers}} · {{count}} PA",
+      "runs_one": "{{count}} run",
+      "runs_other": "{{count}} runs",
+      "hits_one": "{{count}} hit",
+      "hits_other": "{{count}} hits"
     },
     "summary": {
       "oneTwoThree": "1-2-3 for {{pitcher}} on {{count}} pitches",
@@ -413,6 +427,12 @@
       "error": "Error · {{name}}",
       "errorThrow": "Error · {{name}} (throw)",
       "all": "Full play by play and box"
+    },
+    "count": {
+      "plays_one": "{{count}} PA",
+      "plays_other": "{{count}} PA",
+      "scoring_one": "{{count}} scoring",
+      "scoring_other": "{{count}} scoring"
     }
   }
 }

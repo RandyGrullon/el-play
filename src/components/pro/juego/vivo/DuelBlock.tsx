@@ -10,6 +10,7 @@ import { Chip, Gauge, LiveDot, ModuleHeader, fmtPercent, lastName, shortName } f
 import { Avatar, ordinal } from './parts';
 import { batterSide, pitcherSide, queueLine, type BatterSide, type PitcherSide } from './duel';
 import { PaChips } from './PaChips';
+import { FatigueMeter } from '../../../game/LiveExtras';
 
 // Duelo en vivo: dos tarjetas enfrentadas (bateador con lo de hoy, su temporada, contra zurdos y derechos y su
 // historial contra este lanzador; lanzador con el medidor de pitcheos, su línea de hoy, su temporada y la vez por
@@ -135,6 +136,8 @@ const PitcherCard: React.FC<{ game: GameDetail; pro?: GamePro; pitcher: PitcherS
     const usePrev = !!season && season.gamesBefore === 0 && !!prev;
     const number = pitcher.player?.number ?? box?.number;
     const role = box ? t(box.starter ? 'pro.vivo.duel.starter' : 'pro.vivo.duel.reliever') : null;
+    // Abridor si el box PRO lo dice; si no, el primero que lanzó por su equipo
+    const starter = box?.starter ?? game.box[pitcher.team.id === game.home.id ? 'home' : 'away'].pitchers[0]?.id === pitcher.ref.id;
     const tto = pro?.current && pro.current.pitcher === pitcher.ref.id ? pro.current.tto : null;
     const pct = pitcher.pitches ? fmtPercent(pitcher.strikes / pitcher.pitches, 0, lang) : null;
     return (
@@ -166,6 +169,8 @@ const PitcherCard: React.FC<{ game: GameDetail; pro?: GamePro; pitcher: PitcherS
                     ))}
                 </div>
             )}
+            {/* El cansancio del Lite (los pitcheos ya van en el medidor de arriba) */}
+            <FatigueMeter game={game} pitcherId={pitcher.ref.id} pitches={pitcher.pitches} starter={starter} showCount={false} className="mt-2.5" />
 
             {(usePrev || box?.season.era) && (
                 <div className="mt-3 border-t border-line/10 pt-2.5">

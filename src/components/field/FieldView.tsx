@@ -97,17 +97,22 @@ interface FieldButtonProps {
     color?: string;
     className?: string;
     onLeave?: () => void;
+    /** Otro dibujo de las bases (el diamante grande del PRO, el dorado de la portada); sin esto va el de siempre */
+    children?: React.ReactNode;
+    /** false: no entra con el tabulador (va dentro de algo oculto para el lector que repite lo de otro lado) */
+    focusable?: boolean;
 }
 
 /**
  * El diamante de las bases que abre el terreno. El toque no sube a la tarjeta (que abre el juego). Sin quién lo abra
  * (fuera de la app, en las pruebas de un componente suelto) queda como el diamante de siempre.
  */
-export const FieldButton: React.FC<FieldButtonProps> = ({ gamePk, runners, size, color, className = '', onLeave }) => {
+export const FieldButton: React.FC<FieldButtonProps> = ({ gamePk, runners, size, color, className = '', onLeave, children, focusable = true }) => {
     const { t } = useTranslation();
     const api = useFieldView();
     const prefetch = usePrefetchGame();
-    if (!api || !gamePk) return <Bases runners={runners} size={size} color={color} className={className} />;
+    const drawing = children ?? <Bases runners={runners} size={size} color={color} />;
+    if (!api || !gamePk) return children ? <span className={`flex shrink-0 ${className}`}>{children}</span> : <Bases runners={runners} size={size} color={color} className={className} />;
     const warm = () => {
         api.preload();
         prefetch(gamePk).catch(() => undefined);
@@ -117,6 +122,7 @@ export const FieldButton: React.FC<FieldButtonProps> = ({ gamePk, runners, size,
             type="button"
             aria-label={t('field.open')}
             aria-haspopup="dialog"
+            tabIndex={focusable ? undefined : -1}
             className={`-m-1.5 flex shrink-0 rounded-xl p-1.5 transition-[transform,background-color] duration-150 hover:bg-raised active:scale-90 ${className}`}
             onPointerEnter={warm}
             onFocus={warm}
@@ -126,7 +132,7 @@ export const FieldButton: React.FC<FieldButtonProps> = ({ gamePk, runners, size,
                 api.open({ gamePk, origin: event.currentTarget, onLeave });
             }}
         >
-            <Bases runners={runners} size={size} color={color} />
+            {drawing}
         </button>
     );
 };

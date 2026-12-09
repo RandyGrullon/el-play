@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { MOTION_MS, MOTION_STAGGER, motionStyle, useMotion } from '../../../lib/motion';
 import { useFlip } from './useFlip';
+import { teamInk } from './color';
 
 export type SortDir = 'asc' | 'desc';
 export interface ProSort {
@@ -46,6 +47,8 @@ export interface ProTableProps<Row> {
     onSortChange?: (sort: ProSort) => void;
     /** Fila resaltada: accent (tú), gold (tu equipo favorito), live (en vivo) */
     rowTone?: (row: Row) => RowTone;
+    /** La fila de ahora (el que está al bate en vivo): toda del color de su equipo (el que devuelve), con su letra */
+    rowCurrent?: (row: Row) => string | null | undefined;
     /** Tocar la fila (abre la ficha): la primera celda se vuelve un botón con este nombre */
     onRowClick?: (row: Row) => void;
     rowLabel?: (row: Row) => string;
@@ -94,6 +97,7 @@ export function ProTable<Row>({
     defaultSort = null,
     onSortChange,
     rowTone,
+    rowCurrent,
     onRowClick,
     rowLabel,
     after,
@@ -170,12 +174,14 @@ export function ProTable<Row>({
                     {sorted.map((row, rowIndex) => {
                         const key = rowKey(row);
                         const tone = rowTone?.(row) ?? null;
+                        const paint = rowCurrent?.(row) ?? null;
                         const extra = after?.(row, rowIndex);
                         return (
                             <React.Fragment key={key}>
                                 <tr
                                     ref={flip(key)}
                                     onClick={onRowClick ? () => onRowClick(row) : undefined}
+                                    aria-current={paint ? true : undefined}
                                     className={`${rowHeight} ${onRowClick ? 'cursor-pointer' : ''} ${stagger && motion.animate ? 'pro-anim-enter' : ''}`}
                                     style={stagger ? motionStyle(motion, MOTION_MS.flip, rowIndex, MOTION_STAGGER.row) : undefined}
                                 >
@@ -188,12 +194,16 @@ export function ProTable<Row>({
                                             <td
                                                 key={column.id}
                                                 className={`border-t border-line/[0.08] px-1.5 ${align} ${index === 0 ? 'font-semibold' : 'font-semibold tabular-nums'} ${column.sticky ? 'sticky left-0 z-[1]' : ''} ${sortedCol ? 'bg-accent/10 font-extrabold' : ''} ${column.className ?? ''}`}
-                                                style={{
-                                                    width: column.width,
-                                                    minWidth: column.width,
-                                                    background: column.sticky ? stickyBackground(tone) : tone && !sortedCol ? `rgb(${TONE_RGB[tone]} / 0.12)` : undefined,
-                                                    boxShadow: first && tone ? `inset 3px 0 0 rgb(${TONE_RGB[tone]})` : undefined
-                                                }}
+                                                style={
+                                                    paint
+                                                        ? { width: column.width, minWidth: column.width, background: paint, color: teamInk(paint), borderTopColor: paint }
+                                                        : {
+                                                              width: column.width,
+                                                              minWidth: column.width,
+                                                              background: column.sticky ? stickyBackground(tone) : tone && !sortedCol ? `rgb(${TONE_RGB[tone]} / 0.12)` : undefined,
+                                                              boxShadow: first && tone ? `inset 3px 0 0 rgb(${TONE_RGB[tone]})` : undefined
+                                                          }
+                                                }
                                             >
                                                 {first && onRowClick ? (
                                                     <button

@@ -4,9 +4,10 @@ import { Check, Info, Lock, X } from 'lucide-react';
 import { TeamLogo } from '../../ui/TeamLogo';
 import { GrowBar, ModuleHeader, ProNote, useInView, withAlpha } from '../kit';
 import { formatTime } from '../../../lib/format';
-import { RULES, gameStarted, pickResult, setPick, type DayEntry, type FantasyDay, type FantasyGame } from '../../../lib/fantasy';
+import { gameStarted, isPostponedGame, pickResult, rulesOf, setPick, type DayEntry, type FantasyDay, type FantasyGame } from '../../../lib/fantasy';
 import { formCompare, type TeamForm } from '../../../lib/pro/fantasy';
 import type { FantasyDayStats } from '../../../types/pro-liga';
+import { HelpButton } from '../../fantasy/fantasyUi';
 import { Confetti, Num, fmtSignedPts, type T } from './bits';
 
 interface PicksProps {
@@ -37,11 +38,20 @@ export const Picks: React.FC<PicksProps> = ({ day, entry, prevDay, prevEntry, pr
 
     return (
         <section aria-labelledby="fantasy-pro-picks" className="flex flex-col gap-3">
-            <ModuleHeader id="fantasy-pro-picks" title={t('fantasy.picks')} aside={t('pro.fantasy.picks.perHit', { pts: RULES.pick })} />
+            <ModuleHeader
+                id="fantasy-pro-picks"
+                title={
+                    <span className="inline-flex items-center gap-1">
+                        {t('fantasy.picks')}
+                        <HelpButton topic="picks" />
+                    </span>
+                }
+                aside={t('pro.fantasy.picks.perHit', { pts: rulesOf(day).picks })}
+            />
             {prevGames.length > 0 && prevDone > 0 && (
                 <div className="flex flex-col gap-2.5 rounded-2xl bg-surface p-3 shadow-card">
                     <p className="text-xs font-bold">
-                        {t('pro.fantasy.picks.yesterday', { won: prevWins, count: prevDone })} · <span className="text-[rgb(var(--pro-up))]">+{prevWins * RULES.pick}</span>{' '}
+                        {t('pro.fantasy.picks.yesterday', { won: prevWins, count: prevDone })} · <span className="text-[rgb(var(--pro-up))]">+{prevWins * rulesOf(prevDay).picks}</span>{' '}
                         <span className="font-medium text-muted">· {t('pro.fantasy.picks.yesterdayOf', { day: prevName })}</span>
                     </p>
                     <ul className="grid grid-cols-3 gap-2">
@@ -51,7 +61,7 @@ export const Picks: React.FC<PicksProps> = ({ day, entry, prevDay, prevEntry, pr
                     </ul>
                 </div>
             )}
-            {noProbables ? (
+            {noProbables && day.games.length > 0 ? (
                 <p className="flex items-center gap-2 text-xs text-muted">
                     <Info className="h-4 w-4 shrink-0" aria-hidden="true" />
                     {t('pro.fantasy.picks.noProbables', { count: day.games.length })}
@@ -127,7 +137,10 @@ const GameCard: React.FC<{ day: FantasyDay; game: FantasyGame; entry: DayEntry; 
     const lang = i18n.language;
     const [ref, seen] = useInView<HTMLElement>();
     const pick = entry.picks[game.gamePk];
-    const locked = gameStarted(game, now);
+    const points = rulesOf(day).picks;
+    // El pospuesto no se juega: no se puede pronosticar
+    const postponed = isPostponedGame(game);
+    const locked = gameStarted(game, now) || postponed;
     const result = pickResult(game, entry);
     const away = forms.get(game.away.id);
     const home = forms.get(game.home.id);
@@ -136,16 +149,18 @@ const GameCard: React.FC<{ day: FantasyDay; game: FantasyGame; entry: DayEntry; 
     const awayPct = fans?.picks?.[game.away.id]?.pct ?? null;
     const homePct = fans?.picks?.[game.home.id]?.pct ?? null;
     const picked = pick === game.away.id ? game.away : pick === game.home.id ? game.home : null;
-    const status =
-        game.state === 'final'
-            ? t('fantasy.final')
-            : game.state === 'live'
-              ? t('fantasy.liveNow')
-              : picked
-                ? t('pro.fantasy.picks.yourPick', { team: picked.abbrev })
-                : locked
-                  ? t('fantasy.noPick')
-                  : t('pro.fantasy.picks.tap');
+    const status = postponed
+        ? t('fantasyHelp.status.postponed')
+        : game.state === 'final'
+          ? t('fantasy.final')
+          : game.state === 'live'
+            ? t('fantasy.liveNow')
+            : picked
+              ? t('pro.fantasy.picks.yourPick', { team: picked.abbrev })
+              : locked
+                ? t('fantasy.noPick')
+                : t('pro.fantasy.picks.tap');
+    const hasForms = !!away || !!home;
 
     return (
         <article ref={ref} aria-label={t('pro.fantasy.picks.gameLabel', { away: game.away.name, home: game.home.name, time: formatTime(game.date, lang) })} className="flex flex-col gap-3 rounded-card bg-surface p-3.5 shadow-card">
@@ -154,7 +169,7 @@ const GameCard: React.FC<{ day: FantasyDay; game: FantasyGame; entry: DayEntry; 
                     {formatTime(game.date, lang)} <span className="font-medium text-muted">· {game.venue}</span>
                 </span>
                 <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] font-bold text-muted">
-                    {result === 'win' && <span className="text-[rgb(var(--pro-up))]">+{RULES.pick}</span>}
+                    {result === 'win' && <span className="text-[rgb(var(--pro-up))]">+{points}</span>}
                     {result === 'loss' && <span className="text-[rgb(var(--pro-down))]">0</span>}
                     {status}
                 </span>
@@ -177,7 +192,7 @@ const GameCard: React.FC<{ day: FantasyDay; game: FantasyGame; entry: DayEntry; 
                             <span className="flex min-w-0 flex-col gap-px">
                                 <span className="text-lg font-black leading-none tracking-[-0.5px]">{side.abbrev}</span>
                                 <span className="text-[11px] leading-tight text-muted">
-                                    {game.state === 'preview' ? `${index === 0 ? t('pro.fantasy.picks.away') : t('pro.fantasy.picks.home')} · ${t('pro.fantasy.picks.wins', { pts: RULES.pick })}` : t('pro.fantasy.picks.runs', { count: side.score ?? 0 })}
+                                    {game.state === 'preview' ? `${index === 0 ? t('pro.fantasy.picks.away') : t('pro.fantasy.picks.home')} · ${t('pro.fantasy.picks.wins', { pts: points })}` : t('pro.fantasy.picks.runs', { count: side.score ?? 0 })}
                                 </span>
                             </span>
                             {locked && chosen && <Lock className="absolute right-2 top-2 h-3.5 w-3.5 text-muted" aria-hidden="true" />}
@@ -186,12 +201,26 @@ const GameCard: React.FC<{ day: FantasyDay; game: FantasyGame; entry: DayEntry; 
                     );
                 })}
             </div>
-            <div role="table" aria-label={t('pro.fantasy.picks.faceOff')} className="flex flex-col gap-0.5">
-                <FormRow label={t('pro.fantasy.picks.record')} away={recordText(away)} home={recordText(home)} best={best.record} awayColor={game.away.color} homeColor={game.home.color} />
-                <FormRow label={t('pro.fantasy.picks.last10')} away={last10Text(away)} home={last10Text(home)} best={best.last10} awayColor={game.away.color} homeColor={game.home.color} />
-                <FormRow label={t('pro.fantasy.picks.streak')} away={streakText(away, t)} home={streakText(home, t)} best={best.streak} awayColor={game.away.color} homeColor={game.home.color} />
-                <FormRow label={t('pro.fantasy.picks.diff')} away={diffText(away)} home={diffText(home)} best={best.runDiff} awayColor={game.away.color} homeColor={game.home.color} />
-            </div>
+            {hasForms ? (
+                <div role="table" aria-label={t('pro.fantasy.picks.faceOff')} className="flex flex-col gap-0.5">
+                    <FormRow label={t('pro.fantasy.picks.record')} away={recordText(away)} home={recordText(home)} best={best.record} awayColor={game.away.color} homeColor={game.home.color} />
+                    <FormRow label={t('pro.fantasy.picks.last10')} away={last10Text(away)} home={last10Text(home)} best={best.last10} awayColor={game.away.color} homeColor={game.home.color} />
+                    <FormRow label={t('pro.fantasy.picks.streak')} away={streakText(away, t)} home={streakText(home, t)} best={best.streak} awayColor={game.away.color} homeColor={game.home.color} />
+                    <FormRow label={t('pro.fantasy.picks.diff')} away={diffText(away)} home={diffText(home)} best={best.runDiff} awayColor={game.away.color} homeColor={game.home.color} />
+                </div>
+            ) : game.away.record && game.home.record ? (
+                // Sin las posiciones PRO: el récord que trae el día
+                <div role="table" aria-label={t('pro.fantasy.picks.faceOff')} className="flex flex-col gap-0.5">
+                    <FormRow
+                        label={t('pro.fantasy.picks.record')}
+                        away={`${game.away.record.wins}-${game.away.record.losses}`}
+                        home={`${game.home.record.wins}-${game.home.record.losses}`}
+                        best={null}
+                        awayColor={game.away.color}
+                        homeColor={game.home.color}
+                    />
+                </div>
+            ) : null}
             {(game.away.probable || game.home.probable) && (
                 <p className="text-[11px] text-muted">
                     {t('pro.fantasy.picks.probables', { away: game.away.probable?.name ?? t('pro.fantasy.picks.tbd'), home: game.home.probable?.name ?? t('pro.fantasy.picks.tbd') })}
@@ -221,9 +250,12 @@ const GameCard: React.FC<{ day: FantasyDay; game: FantasyGame; entry: DayEntry; 
                         )}
                     </div>
                 </div>
-            ) : (
-                <p className="text-[11px] text-muted">{locked ? t('pro.fantasy.picks.fansNone') : t('pro.fantasy.picks.fansLater')}</p>
-            )}
+            ) : !locked ? (
+                <p className="text-[11px] text-muted">{t('pro.fantasy.picks.fansLater')}</p>
+            ) : stats ? (
+                // «Nadie pronosticó» solo si el servidor lo dijo (sin la ruta PRO no se sabe)
+                <p className="text-[11px] text-muted">{t('pro.fantasy.picks.fansNone')}</p>
+            ) : null}
         </article>
     );
 };

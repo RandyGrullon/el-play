@@ -6,6 +6,8 @@ import type { NameBook } from '../../../../lib/pro/jugadas';
 import { parseSubNote, seasonOf } from '../../../../lib/pro/jugadas';
 import { seasonLabel } from '../../../../lib/format';
 import { TeamLogo } from '../../../ui/TeamLogo';
+import { BatIcon } from '../../../ui/BatIcon';
+import { currentBatter } from '../../../game/BoxScore';
 import { ordinal } from '../jugadas/texts';
 import { toneInk } from '../jugadas/parts';
 import { ModuleHeader, ProTable, MOTION_EASE, MOTION_MS, useElementWidth, useMotion, type ProColumn } from '../../kit';
@@ -86,6 +88,12 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
     const rows: Row[] = box.batters.map((line) => ({ line, pro: proBox?.batters.find((entry) => entry.id === line.id) }));
     const showExtra = phase !== 'closed';
     const shown = phase === 'open';
+    // En vivo, el que está al bate (o el que abre tras la pausa) va del color de su equipo, con el bate delante del nombre
+    const atBat = currentBatter(game);
+    const upId = atBat?.side === side ? atBat.id : null;
+    const upLabel = atBat ? t(atBat.leadsOff ? 'box.leadsOff' : 'box.atBat') : '';
+    // Lo apagado: sobre el color del equipo va en su letra con algo de transparencia
+    const muted = (line: BatterLine) => (line.id === upId ? 'opacity-75' : 'text-muted');
 
     const extra = (id: string, header: string, title: string, value: (row: Row) => React.ReactNode): ProColumn<Row> => ({
         id,
@@ -103,16 +111,18 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
             width: nameWidth,
             cell: ({ line, pro: extraLine }) => {
                 const sub = extraLine?.order ? extraLine.order % 100 !== 0 : line.sub;
+                const up = line.id === upId;
                 // «PH-SS» → «SS»: la posición en la que quedó (que entró de emergente ya lo dice la letra)
                 const pos = (extraLine?.pos ?? line.pos ?? '').split('-').pop();
                 const name = (
                     <>
+                        {up && <BatIcon className="mr-1 inline-block h-3.5 w-3.5 align-[-2px]" label={upLabel} />}
                         {extraLine?.note && <b className="font-extrabold">{extraLine.note}-</b>}
-                        {names.label(line.id, line.name)}
+                        <span className={up ? 'font-extrabold' : undefined}>{names.label(line.id, line.name)}</span>
                     </>
                 );
                 const hr = line.hr > 0 && (
-                    <span className="shrink-0 rounded bg-gold/15 px-1 text-[9.5px] font-extrabold leading-[14px]" style={{ color: toneInk('pro-warn') }}>
+                    <span className={`shrink-0 rounded px-1 text-[9.5px] font-extrabold leading-[14px] ${up ? 'bg-black/15' : 'bg-gold/15'}`} style={up ? undefined : { color: toneInk('pro-warn') }}>
                         HR{line.hr > 1 ? ` ${line.hr}` : ''}
                     </span>
                 );
@@ -120,7 +130,7 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
                 return twoLines ? (
                     <span className={`block py-1 ${sub ? 'pl-1.5' : ''}`} style={{ width: nameWidth - 12 }}>
                         <span className="block text-[12.5px] leading-4">{name}</span>
-                        <span className="flex items-center gap-1 text-[10px] font-semibold leading-[14px] text-muted">
+                        <span className={`flex items-center gap-1 text-[10px] font-semibold leading-[14px] ${muted(line)}`}>
                             {pos}
                             {hr}
                         </span>
@@ -128,18 +138,18 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
                 ) : (
                     <span className={`flex min-w-0 flex-wrap items-center gap-x-1 ${sub ? 'pl-3' : ''}`} style={{ width: nameWidth - 12 }}>
                         <span className="min-w-0">{name}</span>
-                        <span className="shrink-0 text-[10.5px] font-semibold text-muted">{pos}</span>
+                        <span className={`shrink-0 text-[10.5px] font-semibold ${muted(line)}`}>{pos}</span>
                         {hr}
                     </span>
                 );
             }
         },
         { id: 'ab', header: t('pro.box.bat.ab'), title: t('pro.box.bat.abTitle'), width: countWidth, className: pad, cell: ({ line }) => digits(line.ab) },
-        { id: 'r', header: t('pro.box.bat.r'), title: t('pro.box.bat.rTitle'), width: countWidth, className: pad, cell: ({ line }) => digits(line.r, line.r ? '' : 'text-muted') },
-        { id: 'h', header: t('pro.box.bat.h'), title: t('pro.box.bat.hTitle'), width: countWidth, className: pad, cell: ({ line }) => digits(line.h, line.h ? 'font-extrabold' : 'text-muted') },
-        { id: 'rbi', header: t('pro.box.bat.rbi'), title: t('pro.box.bat.rbiTitle'), width: countWidth, className: pad, cell: ({ line }) => digits(line.rbi, line.rbi ? '' : 'text-muted') },
-        { id: 'bb', header: t('pro.box.bat.bb'), title: t('pro.box.bat.bbTitle'), width: countWidth, className: pad, cell: ({ line }) => digits(line.bb, line.bb ? '' : 'text-muted') },
-        { id: 'k', header: t('pro.box.bat.k'), title: t('pro.box.bat.kTitle'), width: countWidth, className: pad, cell: ({ line }) => digits(line.k, line.k ? '' : 'text-muted') }
+        { id: 'r', header: t('pro.box.bat.r'), title: t('pro.box.bat.rTitle'), width: countWidth, className: pad, cell: ({ line }) => digits(line.r, line.r ? '' : muted(line)) },
+        { id: 'h', header: t('pro.box.bat.h'), title: t('pro.box.bat.hTitle'), width: countWidth, className: pad, cell: ({ line }) => digits(line.h, line.h ? 'font-extrabold' : muted(line)) },
+        { id: 'rbi', header: t('pro.box.bat.rbi'), title: t('pro.box.bat.rbiTitle'), width: countWidth, className: pad, cell: ({ line }) => digits(line.rbi, line.rbi ? '' : muted(line)) },
+        { id: 'bb', header: t('pro.box.bat.bb'), title: t('pro.box.bat.bbTitle'), width: countWidth, className: pad, cell: ({ line }) => digits(line.bb, line.bb ? '' : muted(line)) },
+        { id: 'k', header: t('pro.box.bat.k'), title: t('pro.box.bat.kTitle'), width: countWidth, className: pad, cell: ({ line }) => digits(line.k, line.k ? '' : muted(line)) }
     ];
     if (showExtra) {
         columns.push(
@@ -151,11 +161,11 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
             extra('lob', t('pro.box.bat.lob'), t('pro.box.bat.lobTitle'), (row) => num(row.pro?.lob))
         );
     }
-    columns.push({ id: 'avg', header: t('pro.box.bat.avg'), title: t('pro.box.bat.avgTitle'), width: avgWidth, className: pad, cell: ({ line }) => digits(line.avg ?? '—', 'text-muted') });
+    columns.push({ id: 'avg', header: t('pro.box.bat.avg'), title: t('pro.box.bat.avgTitle'), width: avgWidth, className: pad, cell: ({ line }) => digits(line.avg ?? '—', muted(line)) });
     if (showExtra) {
         columns.push(
-            extra('obp', t('pro.box.bat.obp'), t('pro.box.bat.obpTitle'), (row) => <span className="text-muted">{row.pro?.season.obp ?? '—'}</span>),
-            extra('ops', t('pro.box.bat.ops'), t('pro.box.bat.opsTitle'), (row) => <span className="text-muted">{row.pro?.season.ops ?? '—'}</span>)
+            extra('obp', t('pro.box.bat.obp'), t('pro.box.bat.obpTitle'), (row) => <span className={muted(row.line)}>{row.pro?.season.obp ?? '—'}</span>),
+            extra('ops', t('pro.box.bat.ops'), t('pro.box.bat.opsTitle'), (row) => <span className={muted(row.line)}>{row.pro?.season.ops ?? '—'}</span>)
         );
     }
 
@@ -204,7 +214,16 @@ export const BattingCard: React.FC<{ game: GameDetail; pro?: GamePro; side: Side
             {rows.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted">{t('pro.box.noLineup')}</p>
             ) : (
-                <ProTable columns={columns} rows={rows} rowKey={(row) => row.line.id} label={t('pro.box.bat.caption', { team: team.name })} footer={footer} stagger className="-mx-1" />
+                <ProTable
+                    columns={columns}
+                    rows={rows}
+                    rowKey={(row) => row.line.id}
+                    rowCurrent={(row) => (row.line.id === upId ? team.color : null)}
+                    label={t('pro.box.bat.caption', { team: team.name })}
+                    footer={footer}
+                    stagger
+                    className="-mx-1"
+                />
             )}
             {(notes.length > 0 || teamLob !== null || season) && (
                 <div className="mt-2 space-y-1.5 text-xs leading-[17px] text-muted">

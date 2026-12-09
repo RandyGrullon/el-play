@@ -107,7 +107,8 @@
       "makeCaptain": "Hacer capitán a {{name}}",
       "changeLabel": "Cambiar a {{name}}",
       "change": "Cambiar",
-      "announce": "{{name}}: {{pts}} {{what}}"
+      "announce": "{{name}}: {{pts}} {{what}}",
+      "announcePlay": "{{name}}: {{pts}} ({{what}})"
     },
     "bases": {
       "first": "primera",
@@ -334,7 +335,8 @@
       "compareLabel": "Equipos del día de la liga",
       "leave": "Salir de la liga",
       "leaveConfirm": "Toca otra vez para salir",
-      "left": "Saliste de {{name}}"
+      "left": "Saliste de {{name}}",
+      "nameTitle": "Ponte un nombre para la tabla"
     },
     "share": {
       "open": "Compartir tu equipo como imagen",
@@ -373,6 +375,11 @@
       "pts": "{{day}} · {{pts}} pts",
       "games_one": "{{day}} · {{count}} juego",
       "games_other": "{{day}} · {{count}} juegos"
+    },
+    "credits": {
+      "chip": "{{budget}} créditos",
+      "idealHow_one": "El ideal sale de los puntos reales del {{count}} pelotero que jugó, con las mismas reglas (máx. {{n}} por equipo, {{budget}} créditos con los precios del día, capitán ×{{x}}).",
+      "idealHow_other": "El ideal sale de los puntos reales de los {{count}} peloteros que jugaron, con las mismas reglas (máx. {{n}} por equipo, {{budget}} créditos con los precios del día, capitán ×{{x}})."
     }
   },
   "en": {
@@ -483,7 +490,8 @@
       "makeCaptain": "Make {{name}} captain",
       "changeLabel": "Swap {{name}}",
       "change": "Swap",
-      "announce": "{{name}}: {{pts}} {{what}}"
+      "announce": "{{name}}: {{pts}} {{what}}",
+      "announcePlay": "{{name}}: {{pts}} ({{what}})"
     },
     "bases": {
       "first": "first",
@@ -710,7 +718,8 @@
       "compareLabel": "The league's teams for the day",
       "leave": "Leave league",
       "leaveConfirm": "Tap again to leave",
-      "left": "You left {{name}}"
+      "left": "You left {{name}}",
+      "nameTitle": "Pick a name for the standings"
     },
     "share": {
       "open": "Share your team as an image",
@@ -749,6 +758,11 @@
       "pts": "{{day}} · {{pts}} pts",
       "games_one": "{{day}} · {{count}} game",
       "games_other": "{{day}} · {{count}} games"
+    },
+    "credits": {
+      "chip": "{{budget}} credits",
+      "idealHow_one": "The ideal team comes from the real points of the {{count}} player who played, with the same rules (max {{n}} per team, {{budget}} credits at the day’s prices, captain ×{{x}}).",
+      "idealHow_other": "The ideal team comes from the real points of the {{count}} players who played, with the same rules (max {{n}} per team, {{budget}} credits at the day’s prices, captain ×{{x}})."
     }
   }
 }

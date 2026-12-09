@@ -444,8 +444,10 @@ export const forMode = (events: PlayEvent[], mode: AnimationMode, favoriteTeamId
  * turno. Las bases de antes salen del turno anterior de la misma media entrada (su `post`; vacías en el primero de la
  * media) y el turno que dejó en el terreno al local repite «¡En el terreno!». null si el turno no terminó o su
  * resultado no se anima. No pasa por «Más» (una repetición pedida sale aunque sea de las chicas).
+ * Con `{ pro: true }` sale la del modo PRO (ver proReplayEventOf); sin eso, la del Lite de siempre.
  */
-export const replayEventOf = (game: GameDetail, atBatIndex: number): PlayEvent | null => {
+export const replayEventOf = (game: GameDetail, atBatIndex: number, options: PlayEventOptions = {}): PlayEvent | null => {
+    if (options.pro) return proReplayEventOf(game, atBatIndex);
     const atBat = game.atBats.find((item) => item.i === atBatIndex);
     if (!atBat?.complete) return null;
     const key = `replay-${atBat.i}`;
@@ -467,9 +469,10 @@ export const replayEventOf = (game: GameDetail, atBatIndex: number): PlayEvent |
  * Repetición de una acción de un turno pedida desde la cronología (robo, atrapado robando, cambio de lanzador,
  * emergente): la misma animación que salió en vivo. Sirve también para el turno que está en curso. null si no se anima.
  */
-export const replayActionOf = (game: GameDetail, atBatIndex: number, actionIndex: number): PlayEvent | null => {
+export const replayActionOf = (game: GameDetail, atBatIndex: number, actionIndex: number, options: PlayEventOptions = {}): PlayEvent | null => {
     const position = game.atBats.findIndex((item) => item.i === atBatIndex);
-    const event = position >= 0 ? actionEvent(game, position, actionIndex) : null;
+    // En el PRO también el lanzamiento descontrolado y el passed ball
+    const event = position >= 0 ? (options.pro ? proActionEvent : actionEvent)(game, position, actionIndex) : null;
     return event && { ...event, key: `replay-${atBatIndex}-${actionIndex}`, replay: true };
 };
 
@@ -540,6 +543,44 @@ const proActionEvent = (game: GameDetail, position: number, index: number): Play
 /** Marcador del turno (si MLB lo trae) o el de antes */
 const proScoreOf = (atBat: AtBat | undefined, fallback: { away: number; home: number }) =>
     atBat && atBat.away !== null && atBat.home !== null ? { away: atBat.away, home: atBat.home } : fallback;
+
+/**
+ * PRO: la repetición de un turno terminado pedida desde «Jugadas»: la misma escena que salió en vivo (resultado del
+ * Lite con las carreras de la jugada en `proRuns`, o la carrera si el resultado no se anima pero entraron), con los
+ * equipos y el marcador de ese momento (no el de ahora). El dejado en el terreno es la jugada de siempre (en el PRO no
+ * hay «¡En el terreno!»). Si lo cerró un corredor (atrapado robando con el tercer out), repite ese robo.
+ */
+const proReplayEventOf = (game: GameDetail, atBatIndex: number): PlayEvent | null => {
+    const position = game.atBats.findIndex((item) => item.i === atBatIndex);
+    const atBat = game.atBats[position];
+    if (!atBat?.complete) return null;
+    const before = proScoreOf(
+        game.atBats
+            .slice(0, position)
+            .reverse()
+            .find((other) => other.complete),
+        { away: 0, home: 0 }
+    );
+    const after = proScoreOf(atBat, before);
+    const side = atBat.top ? 'away' : 'home';
+    const scored = Math.max(0, after[side] - before[side]);
+    const proRuns = scored > 0 ? { count: scored, away: after.away, home: after.home } : undefined;
+    // Los equipos con el marcador de después de ese turno
+    const away = { ...game.away, runs: after.away };
+    const home = { ...game.home, runs: after.home };
+    const then = (team: GameTeam) => (team.id === game.home.id ? home : away);
+    const result = atBatEvent(game, atBat, null);
+    const batting = atBat.top ? game.away : game.home;
+    const event: PlayEvent | null = result
+        ? { ...result, ...(proRuns ? { proRuns } : {}) }
+        : proRuns
+          ? { key: '', kind: 'run', team: batting, rival: batting === game.away ? game.home : game.away, away: game.away, home: game.home, atBat, inning: null, proRuns }
+          : null;
+    if (event) return { ...event, key: `replay-${atBat.i}`, team: then(event.team), rival: then(event.rival), away, home, replay: true };
+    if (!STEAL.test(atBat.event ?? '')) return null;
+    const steals = atBat.actions.map((action, index) => (STEAL.test(action.event ?? '') ? index : -1)).filter((index) => index >= 0);
+    return steals.length ? replayActionOf(game, atBat.i, steals[steals.length - 1], { pro: true }) : null;
+};
 
 /**
  * Eventos del modo PRO: los retos del ABS y las jugadas del Lite (con las carreras de cada una en `proRuns`) más los

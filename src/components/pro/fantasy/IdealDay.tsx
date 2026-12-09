@@ -3,8 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { Crown } from 'lucide-react';
 import { PlayerPhoto } from '../../ui/PlayerPhoto';
 import { CountUp, Enter, GrowBar, ModuleHeader, shortName } from '../kit';
-import { RULES, pickPoints, playerScore, teamPoints, type DayEntry, type FantasyDay, type FantasyPlayer } from '../../../lib/fantasy';
+import { countedEntry, pickPoints, playerScore, rulesOf, teamPoints, type DayEntry, type FantasyDay, type FantasyPlayer } from '../../../lib/fantasy';
 import { idealTeam, pointParts, round1, surname } from '../../../lib/pro/fantasy';
+import { credits } from '../../fantasy/fantasyUi';
 import { Num, PartChips, fmtPts } from './bits';
 
 interface IdealDayProps {
@@ -26,6 +27,7 @@ const Column: React.FC<{ title: string; players: FantasyPlayer[]; entry: { lineu
     offset
 }) => {
     const { t } = useTranslation();
+    const times = rulesOf(day).captain;
     return (
         <div className="flex min-w-0 flex-col gap-1.5">
             <p className="text-[10px] font-extrabold uppercase tracking-[1px] text-muted">{title}</p>
@@ -33,7 +35,7 @@ const Column: React.FC<{ title: string; players: FantasyPlayer[]; entry: { lineu
                 {players.map((player, index) => {
                     const team = day.teams[player.teamId];
                     const captain = entry.captain === player.id;
-                    const score = playerScore(entry as DayEntry, player);
+                    const score = playerScore(entry as DayEntry, player, times);
                     return (
                         <Enter as="li" key={player.id} index={offset + index * 2} step={40}>
                             <button
@@ -57,24 +59,33 @@ const Column: React.FC<{ title: string; players: FantasyPlayer[]; entry: { lineu
     );
 };
 
-// «Tu equipo vs el ideal»: con el día terminado, tus puntos contra el mejor equipo posible con las mismas reglas,
+// «Tu equipo vs el ideal»: con el día terminado, tus puntos (los del equipo que cuenta, el mismo número de la tabla)
+// contra el mejor equipo posible con las mismas reglas (máximo por equipo, créditos del día si los hay y la corona),
 // tu mejor bateador con su desglose y lo que te faltó por la corona.
 export const IdealDay: React.FC<IdealDayProps> = ({ day, entry, title, dateName, onInfo }) => {
-    const { t } = useTranslation();
+    const { t, i18n } = useTranslation();
+    const lang = i18n.language;
     const ideal = useMemo(() => idealTeam(day), [day]);
     const mine = entry.lineup.map((id) => day.players.find((player) => player.id === id)).filter((player): player is FantasyPlayer => !!player);
     if (!ideal || !mine.length) return null;
-    const team = teamPoints(day, entry);
-    const picks = pickPoints(day, entry);
+    const rules = rulesOf(day);
+    const counted = countedEntry(day, entry);
+    const team = teamPoints(day, counted);
+    const picks = pickPoints(day, counted);
     const share = ideal.total > 0 ? Math.max(0, Math.min(1, team / ideal.total)) : 0;
     const idealEntry = { lineup: ideal.players.map((player) => player.id), captain: ideal.captain?.id ?? null };
     const common = new Set(mine.filter((player) => idealEntry.lineup.includes(player.id)).map((player) => player.id));
-    const ordered = [...mine].sort((a, b) => playerScore(entry, b) - playerScore(entry, a) || a.id - b.id);
+    const ordered = [...mine].sort((a, b) => playerScore(entry, b, rules.captain) - playerScore(entry, a, rules.captain) || a.id - b.id);
     const bestBatter = mine.filter((player) => player.role === 'B').sort((a, b) => b.points - a.points)[0];
     const best = [...mine].sort((a, b) => b.points - a.points)[0];
     const captain = mine.find((player) => player.id === entry.captain) ?? null;
-    const lost = best && (!captain || best.points > captain.points) ? round1((best.points - (captain?.points ?? 0)) * (RULES.captain - 1)) : 0;
-    const parts = bestBatter ? pointParts(bestBatter, day.scoring) : [];
+    const lost = best && (!captain || best.points > captain.points) ? round1((best.points - (captain?.points ?? 0)) * (rules.captain - 1)) : 0;
+    const parts = bestBatter ? pointParts(bestBatter, rules.scoring) : [];
+    const x = credits(rules.captain, lang);
+    const how =
+        rules.budget !== null
+            ? t('pro.fantasy.credits.idealHow', { count: ideal.pool, n: rules.perTeam, budget: credits(rules.budget, lang), x })
+            : t('pro.fantasy.ideal.how', { count: ideal.pool, n: rules.perTeam, x });
 
     return (
         <section aria-labelledby="fantasy-pro-ideal" className="flex flex-col gap-3">
@@ -82,7 +93,7 @@ export const IdealDay: React.FC<IdealDayProps> = ({ day, entry, title, dateName,
             <div className="flex flex-col gap-3.5 rounded-card bg-surface p-4 shadow-card">
                 <div className="flex flex-col gap-1">
                     <h3 className="m-0 text-[22px] font-black leading-tight tracking-[-0.5px]">{t('pro.fantasy.ideal.title')}</h3>
-                    <p className="m-0 text-[13px] leading-snug text-muted">{t('pro.fantasy.ideal.how', { count: ideal.pool, n: RULES.perTeam, x: RULES.captain })}</p>
+                    <p className="m-0 text-[13px] leading-snug text-muted">{how}</p>
                 </div>
                 <div className="flex flex-col gap-2">
                     <div className="flex items-baseline justify-between gap-2">

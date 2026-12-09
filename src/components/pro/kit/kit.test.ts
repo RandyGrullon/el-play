@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import i18n from '../../../i18n';
+import i18n, { loadProTexts } from '../../../i18n';
 import { inkOn } from '../../gamecast/GameHero';
 import { motionFor, MOTION_MS } from '../../../lib/motion';
 import { clamp, extent, linearScale, niceDomain, niceStep, niceTicks } from './scale';
@@ -227,8 +227,10 @@ describe('tabla PRO', () => {
         expect(rows[0].team).toBe('AGU');
     });
 
-    beforeAll(() => {
-        i18n.changeLanguage('es');
+    beforeAll(async () => {
+        // Los textos del PRO se bajan aparte (no van en la primera carga)
+        await loadProTexts();
+        await i18n.changeLanguage('es');
     });
 
     it('ordena al tocar el encabezado y lo anuncia con aria-sort', () => {

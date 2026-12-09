@@ -141,7 +141,11 @@
       "blown": "Salvado desperdiciado",
       "npAria": "{{np}} pitcheos, {{st}} strikes",
       "totalPitches": "{{np}} pitcheos, {{st}} strikes",
-      "legend": "IP entradas lanzadas · C carreras · CL limpias · G/P ganado o perdido · EFE efectividad · la cifra, pitcheos-strikes; la barra, el % de strikes."
+      "legend": "IP entradas lanzadas · C carreras · CL limpias · G/P ganado o perdido · EFE efectividad · la cifra, pitcheos-strikes; la barra, el % de strikes.",
+      "pitches_one": "{{count}} pitcheo",
+      "pitches_other": "{{count}} pitcheos",
+      "strikes_one": "{{count}} strike",
+      "strikes_other": "{{count}} strikes"
     },
     "notes": {
       "title": "Notas del juego · {{team}}",
@@ -468,7 +472,11 @@
       "blown": "Blown save",
       "npAria": "{{np}} pitches, {{st}} strikes",
       "totalPitches": "{{np}} pitches, {{st}} strikes",
-      "legend": "IP innings pitched · R runs · ER earned · W/L win or loss · ERA earned run average · the number is pitches-strikes; the bar, strike %."
+      "legend": "IP innings pitched · R runs · ER earned · W/L win or loss · ERA earned run average · the number is pitches-strikes; the bar, strike %.",
+      "pitches_one": "{{count}} pitch",
+      "pitches_other": "{{count}} pitches",
+      "strikes_one": "{{count}} strike",
+      "strikes_other": "{{count}} strikes"
     },
     "notes": {
       "title": "Game notes · {{team}}",

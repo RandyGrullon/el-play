@@ -555,7 +555,7 @@ const PlayerSlot: React.FC<{ day: FantasyDay; entry: DayEntry; counted: DayEntry
 };
 
 /** Uno de tu equipo que ya no sale en los juegos del día: se ve con su aviso y se puede quitar */
-const MissingSlot: React.FC<{ day: FantasyDay; id: number }> = ({ day, id }) => {
+export const MissingSlot: React.FC<{ day: FantasyDay; id: number }> = ({ day, id }) => {
     const { t } = useTranslation();
     const name = t('fantasyHelp.card.missingName');
     return (

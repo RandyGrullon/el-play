@@ -190,11 +190,12 @@ export const FantasyPage: React.FC = () => {
     const showGuide = playing && !!day && !date && !entry.lineup.length && !guideDismissed;
 
     // PRO: el mismo juego con más datos (components/pro/fantasy y pro/fanaticos); el Lite de abajo no cambia. PRO pide
-    // cuenta, así que aquí nunca es el modo de prueba. «Mi temporada» del Lite es la hoja de temporada del PRO.
+    // cuenta, así que aquí nunca es el modo de prueba. «Mi temporada» del Lite es la hoja de temporada del PRO. Recibe
+    // el equipo que cuenta (los mismos puntos de la tabla y del Lite); la ayuda y la guía las abre FantasyProviders.
     if (pro && playing) {
         return (
             <FantasyProviders help={openHelp} demo={demo}>
-                <ProFantasy league={activeLeague} query={query} date={date} onDate={setDate} today={today} tab={tab === 'season' ? 'team' : tab} onTab={setTab} entry={entry} onOpenFan={openFan} />
+                <ProFantasy league={activeLeague} query={query} date={date} onDate={setDate} today={today} tab={tab === 'season' ? 'team' : tab} onTab={setTab} entry={entry} counted={counted} onOpenFan={openFan} />
                 {isFanId(fanId) && <ProFanProfile key={fanId} userId={fanId} league={activeLeague} onClose={closeFan} knownName={sheetState?.fanName ?? null} />}
                 {helpParam !== null && <HowToPlay day={day} topic={isHelpTopic(helpParam) ? helpParam : null} onClose={closeHelp} />}
             </FantasyProviders>

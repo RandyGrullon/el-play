@@ -8,11 +8,13 @@ import { LitePlayAnimation } from '../../gamecast/PlayAnimation';
 import { MissedCard } from './MissedCard';
 import { ProPlayAnimation } from './ProPlayAnimation';
 import { hasProScene } from './scenes';
+import { setProStage, useProStage } from './stageState';
 
 // Animaciones de jugada del modo PRO (vive en AppShell, solo en PRO). Mira el juego abierto (/juego/:pk) con la misma
 // consulta que GamePage, saca lo nuevo entre lecturas con los eventos PRO y lo pone en una cola que nunca corta la
 // animación en curso. Al volver del segundo plano no repite jugadas viejas: muestra «Te lo perdiste».
-// En PRO, PlayAnimation de GamePage solo pasa su cola (ver components/gamecast/PlayAnimation.tsx).
+// En PRO, PlayAnimation de GamePage solo pasa su cola (ver components/gamecast/PlayAnimation.tsx). Las repeticiones
+// pedidas desde «Jugadas» las saca GamePage (ProReplayAnimation, abajo); mientras sale una, la cola espera.
 
 /** Fuera menos de esto no cuenta como «no mirabas» (cambiar de app un momento) */
 const AWAY_MS = 20 * 1000;
@@ -81,9 +83,16 @@ export const ProPlayDirector: React.FC = () => {
 
     const current = queue[0];
     const next = () => setQueue((list) => list.slice(1));
+    // Con una en vivo saliendo (o «Te lo perdiste» abierto) no se puede pedir una repetición
+    const busy = !!current || !!missed;
+    useEffect(() => setProStage('live', busy), [busy]);
+    useEffect(() => () => setProStage('live', false), []);
+    // Lo que llegue en vivo mientras sale una repetición espera en su cola
+    const replaying = useProStage().replay;
     return (
         <>
             {current &&
+                !replaying &&
                 (hasProScene(current) ? (
                     <ProPlayAnimation key={current.key} event={current} gamePk={gamePk ?? null} game={game} onDone={next} />
                 ) : (
@@ -92,4 +101,16 @@ export const ProPlayDirector: React.FC = () => {
             {missed && game && <MissedCard key={`${missed.gamePk}-${missed.plays.length}`} summary={missed} game={game} onClose={() => setMissed(null)} />}
         </>
     );
+};
+
+/**
+ * Repetición de una jugada pedida desde «Jugadas» (la saca GamePage, con su candado): la escena PRO si la jugada tiene
+ * una, si no la del Lite (como en vivo). Mientras está en pantalla, el director deja esperando lo que llegue en vivo.
+ */
+export const ProReplayAnimation: React.FC<{ event: PlayEvent; game: GameDetail; onDone: () => void }> = ({ event, game, onDone }) => {
+    useEffect(() => {
+        setProStage('replay', true);
+        return () => setProStage('replay', false);
+    }, []);
+    return hasProScene(event) ? <ProPlayAnimation event={event} gamePk={game.gamePk} game={game} onDone={onDone} /> : <LitePlayAnimation event={event} onDone={onDone} timed />;
 };

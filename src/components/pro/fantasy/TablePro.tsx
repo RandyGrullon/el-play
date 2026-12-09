@@ -11,6 +11,7 @@ import type { FantasyDay } from '../../../lib/fantasy';
 import type { SeasonRankingProRow } from '../../../types/pro-liga';
 import { FanAvatar, fanLabel } from '../../fantasy/FanProfile';
 import type { OpenFan } from '../../fantasy/FanSearch';
+import { HelpButton } from '../../fantasy/fantasyUi';
 import { MoveMark, Num, fmtPts, ordinal } from './bits';
 
 /** «vie 16» / «Fri 16» (los días vienen sin hora) */
@@ -259,7 +260,16 @@ export const TablePro: React.FC<TableProProps> = ({ league, day, userId, leagues
             </ChipRow>
 
             <section aria-labelledby="fantasy-pro-season-table" className="flex flex-col gap-3">
-                <ModuleHeader id="fantasy-pro-season-table" title={t('pro.fantasy.table.title')} aside={lastDate ? t('pro.fantasy.table.dayN', { n: general.data?.daily.length ?? 0, day: dayName }) : undefined} />
+                <ModuleHeader
+                    id="fantasy-pro-season-table"
+                    title={
+                        <span className="inline-flex items-center gap-1">
+                            {t('pro.fantasy.table.title')}
+                            <HelpButton topic="table" />
+                        </span>
+                    }
+                    aside={lastDate ? t('pro.fantasy.table.dayN', { n: general.data?.daily.length ?? 0, day: dayName }) : undefined}
+                />
                 {waitingForNetwork(season) ? (
                     <OfflineState />
                 ) : season.isPending ? (

@@ -2,17 +2,49 @@ import i18n from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import es from './locales/es.json';
 
-// Textos del modo PRO: un archivo por pantalla (src/locales/pro/<nombre>.json con "es" y "en"), bajo pro.<nombre>
-const proFiles = import.meta.glob('./locales/pro/*.json', { eager: true });
+// Textos del modo PRO: un archivo por pantalla (src/locales/pro/<nombre>.json con "es" y "en"), bajo pro.<nombre>.
+// Son ~250 KB: no van en la primera carga; se bajan al encender el PRO (lib/pro.ts) y se suman a cada idioma ya cargado
+const proLoaders = import.meta.glob('./locales/pro/*.json');
+/** { nombre: { es, en } } cuando ya llegaron */
+let proTexts = null;
+let proLoading = null;
+const proListeners = new Set();
 const withPro = (texts, lang) => {
-    for (const [path, file] of Object.entries(proFiles)) {
-        const name = path.split('/').pop().replace(/\.json$/, '');
-        const content = file.default || file;
-        texts.pro = { ...texts.pro, [name]: content[lang] || {} };
-    }
+    if (!proTexts) return texts;
+    for (const [name, content] of Object.entries(proTexts)) texts.pro = { ...texts.pro, [name]: content[lang] || {} };
     return texts;
 };
-withPro(es, 'es');
+
+/** Ya llegaron los textos del PRO */
+export const proTextsReady = () => proTexts !== null;
+export const subscribeProTexts = (listener) => {
+    proListeners.add(listener);
+    return () => proListeners.delete(listener);
+};
+/** Baja los textos del PRO (una sola vez) y los suma a los idiomas que ya están */
+export const loadProTexts = () => {
+    if (proTexts) return Promise.resolve();
+    if (!proLoading) {
+        proLoading = Promise.all(
+            Object.entries(proLoaders).map(async ([path, load]) => {
+                const file = await load();
+                return [path.split('/').pop().replace(/\.json$/, ''), file.default || file];
+            })
+        )
+            .then((entries) => {
+                proTexts = Object.fromEntries(entries);
+                for (const lng of ['es', 'en']) {
+                    if (i18n.hasResourceBundle(lng, 'translation')) i18n.addResourceBundle(lng, 'translation', withPro({}, lng), true, true);
+                }
+                proListeners.forEach((listener) => listener());
+            })
+            .catch((error) => {
+                proLoading = null;
+                throw error;
+            });
+    }
+    return proLoading;
+};
 
 const STORAGE_KEY = 'i18n_lng';
 

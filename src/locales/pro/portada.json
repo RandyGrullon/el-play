@@ -68,7 +68,8 @@
       "noGames": "Todavía no ha jugado",
       "next3": "Próximos 3",
       "noNext": "No tiene juegos programados en el calendario oficial.",
-      "filtered": "Feed filtrado: solo los juegos de {{team}}"
+      "filtered": "Feed filtrado: solo los juegos de {{team}}",
+      "partial": "Con los juegos de esta semana: la forma de toda la temporada todavía no llega a este servidor."
     },
     "days": {
       "label": "Días",
@@ -263,7 +264,8 @@
       "final": "Final",
       "live": "En vivo",
       "postponed": "Pospuesto",
-      "cancelled": "Cancelado"
+      "cancelled": "Cancelado",
+      "partial": "Esta semana: el calendario de toda la temporada todavía no llega a este servidor."
     },
     "off": {
       "eyebrow": "Fuera de temporada",
@@ -287,7 +289,8 @@
       "ended": "La temporada {{season}} terminó el {{date}}.",
       "noDate": "Todavía no se publican las fechas de la próxima temporada.",
       "endedEdition": "La edición {{season}} terminó el {{date}}.",
-      "noDateEdition": "Todavía no se publica la fecha de la próxima edición."
+      "noDateEdition": "Todavía no se publica la fecha de la próxima edición.",
+      "noGames": "No hay juegos programados por ahora."
     },
     "leagues": {
       "live_one": "{{count}} en vivo",
@@ -373,7 +376,8 @@
       "noGames": "Hasn't played yet",
       "next3": "Next 3",
       "noNext": "No games scheduled on the official calendar.",
-      "filtered": "Feed filtered: only {{team}} games"
+      "filtered": "Feed filtered: only {{team}} games",
+      "partial": "From this week’s games: the full-season form hasn’t reached this server yet."
     },
     "days": {
       "label": "Days",
@@ -568,7 +572,8 @@
       "final": "Final",
       "live": "Live",
       "postponed": "Postponed",
-      "cancelled": "Cancelled"
+      "cancelled": "Cancelled",
+      "partial": "This week only: the full-season schedule hasn’t reached this server yet."
     },
     "off": {
       "eyebrow": "Offseason",
@@ -592,7 +597,8 @@
       "ended": "The {{season}} season ended on {{date}}.",
       "noDate": "Next season's dates haven't been published yet.",
       "endedEdition": "The {{season}} edition ended on {{date}}.",
-      "noDateEdition": "The next edition's dates haven't been published yet."
+      "noDateEdition": "The next edition's dates haven't been published yet.",
+      "noGames": "No games scheduled for now."
     },
     "leagues": {
       "live_one": "{{count}} live",

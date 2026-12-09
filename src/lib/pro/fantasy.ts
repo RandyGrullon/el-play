@@ -8,7 +8,9 @@ import type { CalendarGame, ProStandingRow, ProStandings } from '../../types/pro
 import { ApiError } from '../api';
 import { AccountError, dayEntries, rest, syncFantasy, type Rival } from '../account';
 import { usePlayers, type PlayerRow } from '../stats';
-import { RULES, effectiveEntry, gameStarted, isLocked, lockTime, pickPoints, playerScore, teamPoints, type DayEntry, type FantasyDay, type FantasyLine, type FantasyPlayer } from '../fantasy';
+import { RULES, creditsLeft, effectiveEntry, gameStarted, isLocked, lockTime, pickPoints, playerScore, rulesOf, teamPoints, type DayEntry, type FantasyDay, type FantasyLine, type FantasyPlayer, type PlayerStatus } from '../fantasy';
+import { bestLineup, projectedPoints } from '../fantasyBest';
+import type { PickerFilters, PickerRow, PickerSort } from '../fantasyPicker';
 
 const SECOND = 1000;
 const MINUTE = 60 * SECOND;
@@ -39,28 +41,31 @@ export const pointParts = (player: Pick<FantasyPlayer, 'role' | 'line'>, scoring
     const line: FantasyLine | null = player.line;
     if (!line) return [];
     const n = (key: string) => Number(line[key]) || 0;
+    // Las reglas v2 (rulesOf) dicen hbp y strikeout; las de antes, hitByPitch y strikeOut: sirven las dos
+    const batter: Record<string, number | undefined> = { ...scoring.batter, hitByPitch: scoring.batter.hitByPitch ?? scoring.batter.hbp, strikeOut: scoring.batter.strikeOut ?? scoring.batter.strikeout };
+    const pitcher: Record<string, number | undefined> = { ...scoring.pitcher, strikeOut: scoring.pitcher.strikeOut ?? scoring.pitcher.strikeout };
     const items: [PartKey, number, number | undefined][] =
         player.role === 'P'
             ? [
-                  ['out', n('outs'), scoring.pitcher.out],
-                  ['strikeOut', n('k'), scoring.pitcher.strikeOut],
-                  ['win', n('w'), scoring.pitcher.win],
-                  ['save', n('sv'), scoring.pitcher.save],
-                  ['earnedRun', n('er'), scoring.pitcher.earnedRun],
-                  ['hit', n('h'), scoring.pitcher.hit],
-                  ['walk', n('bb'), scoring.pitcher.walk]
+                  ['out', n('outs'), pitcher.out],
+                  ['strikeOut', n('k'), pitcher.strikeOut],
+                  ['win', n('w'), pitcher.win],
+                  ['save', n('sv'), pitcher.save],
+                  ['earnedRun', n('er'), pitcher.earnedRun],
+                  ['hit', n('h'), pitcher.hit],
+                  ['walk', n('bb'), pitcher.walk]
               ]
             : [
-                  ['single', n('h') - n('d') - n('t') - n('hr'), scoring.batter.single],
-                  ['double', n('d'), scoring.batter.double],
-                  ['triple', n('t'), scoring.batter.triple],
-                  ['homeRun', n('hr'), scoring.batter.homeRun],
-                  ['run', n('r'), scoring.batter.run],
-                  ['rbi', n('rbi'), scoring.batter.rbi],
-                  ['walk', n('bb'), scoring.batter.walk],
-                  ['hitByPitch', n('hbp'), scoring.batter.hitByPitch],
-                  ['stolenBase', n('sb'), scoring.batter.stolenBase],
-                  ['strikeOut', n('k'), scoring.batter.strikeOut]
+                  ['single', n('h') - n('d') - n('t') - n('hr'), batter.single],
+                  ['double', n('d'), batter.double],
+                  ['triple', n('t'), batter.triple],
+                  ['homeRun', n('hr'), batter.homeRun],
+                  ['run', n('r'), batter.run],
+                  ['rbi', n('rbi'), batter.rbi],
+                  ['walk', n('bb'), batter.walk],
+                  ['hitByPitch', n('hbp'), batter.hitByPitch],
+                  ['stolenBase', n('sb'), batter.stolenBase],
+                  ['strikeOut', n('k'), batter.strikeOut]
               ];
     return items.filter(([, count, per]) => count > 0 && typeof per === 'number' && per !== 0).map(([key, count, per]) => ({ key, count, per: per!, pts: round1(count * per!) }));
 };
@@ -69,35 +74,37 @@ export const partsTotal = (parts: PointPart[]) => round1(parts.reduce((sum, part
 
 // ---------------------------------------------------------------- proyección
 
-/** Lo que se espera de un pelotero: su promedio de puntos por juego (×1.5 si es el capitán) */
-export const projectedPoints = (ppg: number | null | undefined, captain: boolean) => (ppg === null || ppg === undefined || !Number.isFinite(ppg) ? null : round1(ppg * (captain ? RULES.captain : 1)));
+/** Lo que se espera de un pelotero hoy: la proyección del servidor (× la corona si es el capitán); null si no la hay */
+export const projectedOf = (player: Pick<FantasyPlayer, 'proj'> | undefined, captain: boolean, times = RULES.captain) =>
+    player?.proj === undefined || player.proj === null || !Number.isFinite(player.proj) ? null : round1(player.proj * (captain ? times : 1));
 
 export interface Projection {
     byId: Record<number, number | null>;
     total: number;
-    /** Peloteros con promedio conocido */
+    /** Peloteros con proyección */
     known: number;
     /** Peloteros del equipo que están en el día */
     count: number;
 }
 
-/** Proyección del equipo: la suma de los promedios de cada pelotero (con la corona) */
-export const projectionOf = (day: Pick<FantasyDay, 'players'>, entry: Pick<DayEntry, 'lineup' | 'captain'>, ppgOf: (id: number) => number | null | undefined): Projection => {
+/**
+ * Proyección del equipo con la del servidor (`proj`, la misma del Lite y la app): el total es projectedPoints de
+ * fantasyBest (la suma con la corona, redondeada al final; un pospuesto no suma), así sale igual en todos lados.
+ */
+export const projectionOf = (day: FantasyDay, entry: Pick<DayEntry, 'lineup' | 'captain'>): Projection => {
     const byId: Record<number, number | null> = {};
-    let total = 0;
+    const times = rulesOf(day).captain;
     let known = 0;
     let count = 0;
     for (const id of entry.lineup) {
-        if (!day.players.some((player) => player.id === id)) continue;
+        const player = day.players.find((item) => item.id === id);
+        if (!player) continue;
         count += 1;
-        const value = projectedPoints(ppgOf(id), entry.captain === id);
+        const value = projectedOf(player, entry.captain === id, times);
         byId[id] = value;
-        if (value !== null) {
-            total += value;
-            known += 1;
-        }
+        if (value !== null) known += 1;
     }
-    return { byId, total: round1(total), known, count };
+    return { byId, total: projectedPoints(day, entry.lineup, entry.captain), known, count };
 };
 
 // ---------------------------------------------------------------- equipo ideal del día
@@ -106,53 +113,70 @@ export interface IdealTeam {
     players: FantasyPlayer[];
     captain: FantasyPlayer | null;
     total: number;
+    /** Créditos que cuesta (con los precios del día) */
+    cost: number;
     /** Peloteros que jugaron (de donde se escoge) */
     pool: number;
 }
 
-const byPoints = (a: FantasyPlayer, b: FantasyPlayer) => b.points - a.points || a.id - b.id;
-
 /**
- * El mejor equipo posible con lo que pasó: 5 bateadores y 1 lanzador de los que jugaron, máximo 2 por equipo y el
- * capitán ×1.5. Con lanzador y capitán fijos, escoger los bateadores de mayor a menor respetando los cupos da el
- * mejor resultado (es un matroide), así que se prueban todos los lanzadores y capitanes posibles.
+ * El mejor equipo posible con lo que pasó: los cupos del día de los que jugaron, el máximo por equipo del día, los
+ * créditos del día (si se juega con créditos) y el capitán con su corona. Es el mismo optimizador exacto del Lite y la
+ * app (bestLineup de lib/fantasyBest.ts), así el ideal da lo mismo en todos lados.
  */
-export const idealTeam = (day: Pick<FantasyDay, 'players'>): IdealTeam | null => {
+export const idealTeam = (day: FantasyDay): IdealTeam | null => {
     const pool = day.players.filter((player) => player.played);
     if (!pool.length) return null;
-    const batters = pool.filter((player) => player.role === 'B').sort(byPoints);
-    const pitchers = pool.filter((player) => player.role === 'P').sort(byPoints);
-    const pitcherOptions: (FantasyPlayer | null)[] = pitchers.length ? pitchers : [null];
-    let best: { players: FantasyPlayer[]; captain: FantasyPlayer | null; total: number } | null = null;
-
-    for (const pitcher of pitcherOptions) {
-        const captainOptions: (FantasyPlayer | null)[] = [null, ...pool.filter((player) => player.role === 'B' || player === pitcher)];
-        for (const captain of captainOptions) {
-            const chosen: FantasyPlayer[] = [];
-            const perTeam = new Map<number, number>();
-            const take = (player: FantasyPlayer) => {
-                chosen.push(player);
-                perTeam.set(player.teamId, (perTeam.get(player.teamId) ?? 0) + 1);
-            };
-            if (pitcher) take(pitcher);
-            if (captain && captain !== pitcher) {
-                if ((perTeam.get(captain.teamId) ?? 0) >= RULES.perTeam) continue;
-                take(captain);
-            }
-            for (const batter of batters) {
-                if (chosen.filter((player) => player.role === 'B').length >= RULES.batters) break;
-                if (chosen.includes(batter) || (perTeam.get(batter.teamId) ?? 0) >= RULES.perTeam) continue;
-                take(batter);
-            }
-            const entry = { lineup: chosen.map((player) => player.id), captain: captain?.id ?? null };
-            const total = round1(chosen.reduce((sum, player) => sum + playerScore(entry as DayEntry, player), 0));
-            if (!best || total > best.total) best = { players: chosen, captain, total };
-        }
-    }
+    const best = bestLineup(day, { metric: 'points', ignoreLocks: true });
     if (!best) return null;
-    const entry = { lineup: best.players.map((player) => player.id), captain: best.captain?.id ?? null } as DayEntry;
-    const players = [...best.players].sort((a, b) => playerScore(entry, b) - playerScore(entry, a) || a.id - b.id);
-    return { players, captain: best.captain, total: best.total, pool: pool.length };
+    const times = rulesOf(day).captain;
+    const entry = { lineup: best.lineup, captain: best.captain } as DayEntry;
+    const players = best.lineup
+        .map((id) => day.players.find((player) => player.id === id))
+        .filter((player): player is FantasyPlayer => !!player)
+        .sort((a, b) => playerScore(entry, b, times) - playerScore(entry, a, times) || a.id - b.id);
+    return { players, captain: players.find((player) => player.id === best.captain) ?? null, total: best.total, cost: best.cost, pool: pool.length };
+};
+
+// ---------------------------------------------------------------- «Escoge peloteros» del PRO
+
+/** Lo que el selector de la app y del Lite ofrece: «Me alcanza» (si hay créditos), los órdenes y el de entrada */
+export const scoutOptions = (day: FantasyDay, owned: boolean) => {
+    const hasProj = day.players.some((player) => typeof player.proj === 'number' && Number.isFinite(player.proj));
+    const sorts: PickerSort[] = ['proj', 'value', 'price', 'ppg', 'last5', ...(owned ? (['owned'] as const) : [])];
+    return { affordable: creditsLeft(day, { lineup: [] }) !== null, sorts, defaultSort: (hasProj ? 'proj' : 'ppg') as PickerSort };
+};
+
+/** Hay algún filtro puesto (para «Quitar filtros») */
+export const isFiltered = (filters: Omit<PickerFilters, 'role'>) => filters.search !== '' || !filters.available || filters.affordable || filters.starters || filters.gamePk !== null || filters.teamId !== null;
+
+/** Mientras se cambia a alguien («Cambiar»), se escoge como si ya hubiera salido (y su corona queda libre) */
+export const withoutPlayer = <E extends Pick<DayEntry, 'lineup' | 'captain'>>(entry: E, out: Pick<FantasyPlayer, 'id'> | null): E =>
+    out ? { ...entry, lineup: entry.lineup.filter((id) => id !== out.id), captain: entry.captain === out.id ? null : entry.captain } : entry;
+
+/** La insignia de una fila: pospuesto o no jugó; si su juego ya empezó, «Ya empezó»; si no, cómo llega */
+export const badgeOf = (row: Pick<PickerRow, 'status' | 'locked'>): PlayerStatus | 'started' | null => (row.status === 'dnp' || row.status === 'postponed' ? row.status : row.locked ? 'started' : row.status);
+
+/**
+ * El día con lo que el PRO sabe de más para escoger: los últimos 5 de la forma PRO (si el día no los trae) y cómo llega
+ * cada bateador según las alineaciones (si el día no trae su estado). Así el selector (fantasyPicker) ordena y filtra
+ * igual que la app. Los peloteros con datos propios no se tocan.
+ */
+export const scoutingDay = (day: FantasyDay, form: Record<string, RecentGame[]> | undefined, statuses: Map<number, PlayerStatus>): FantasyDay => {
+    if (!form && !statuses.size) return day;
+    let changed = false;
+    const players = day.players.map((player) => {
+        const recent = player.last5 === undefined ? form?.[player.id] : undefined;
+        const status = player.status === undefined ? statuses.get(player.id) : undefined;
+        if (!recent?.length && !status) return player;
+        changed = true;
+        return {
+            ...player,
+            ...(recent?.length ? { last5: recent.slice(0, 5).map((item) => item.pts).reverse() } : {}),
+            ...(status ? { status } : {})
+        };
+    });
+    return changed ? { ...day, players } : day;
 };
 
 // ---------------------------------------------------------------- tablas: puesto, porcentaje, histograma y movimiento
@@ -544,14 +568,41 @@ const getJson = async <T>(path: string, signal?: AbortSignal): Promise<T> => {
     return (await response.json()) as T;
 };
 
+/** De dónde sale una lista: la publicada por el equipo o la esperada (la del último juego); null sin lista */
+export type LineupSource = 'official' | 'expected' | null;
+
 export interface DayLineups {
     league: LeagueId;
     date: string;
-    games: { gamePk: number; state: string; away: number[] | null; home: number[] | null }[];
+    /** `source` lo manda el servidor nuevo; sin él, cada lista es la publicada */
+    games: { gamePk: number; state: string; away: number[] | null; home: number[] | null; source?: { away: LineupSource; home: LineupSource } }[];
     /** Juegos con al menos una alineación publicada */
     posted: number;
     updatedAt: string;
 }
+
+const sourceOf = (game: DayLineups['games'][number], side: 'away' | 'home'): LineupSource => (game[side]?.length ? (game.source?.[side] ?? 'official') : null);
+
+/**
+ * Cómo llega cada bateador según las alineaciones (para cuando el día no trae `status`): en la publicada, «Confirmado»;
+ * en la esperada (la del último juego de su equipo), «Esperado»; si su equipo ya tiene lista y no está, «Banca».
+ */
+export const lineupStatuses = (day: Pick<FantasyDay, 'games' | 'players'> | undefined, lineups: DayLineups | null | undefined) => {
+    const out = new Map<number, PlayerStatus>();
+    for (const game of lineups?.games ?? []) {
+        const dayGame = day?.games.find((item) => item.gamePk === game.gamePk);
+        if (!dayGame) continue;
+        for (const side of ['away', 'home'] as const) {
+            const source = sourceOf(game, side);
+            if (!source || !dayGame[side]) continue;
+            const list = game[side] ?? [];
+            for (const player of day?.players ?? []) {
+                if (player.role === 'B' && player.teamId === dayGame[side].id) out.set(player.id, list.includes(player.id) ? (source === 'official' ? 'confirmed' : 'expected') : 'bench');
+            }
+        }
+    }
+    return out;
+};
 
 /** Alineaciones del día según MLB (chip «Titular»): llegan cuando cada equipo las publica */
 export const useFantasyLineups = (league: LeagueId, date: string | undefined, enabled = true) =>
@@ -564,8 +615,8 @@ export const useFantasyLineups = (league: LeagueId, date: string | undefined, en
         retry
     });
 
-/** Titulares confirmados del día: ids de las alineaciones publicadas */
-export const startersOf = (lineups: DayLineups | undefined) => new Set((lineups?.games ?? []).flatMap((game) => [...(game.away ?? []), ...(game.home ?? [])]));
+/** Titulares confirmados del día: ids de las alineaciones publicadas (las esperadas no cuentan) */
+export const startersOf = (lineups: DayLineups | undefined) => new Set((lineups?.games ?? []).flatMap((game) => (['away', 'home'] as const).flatMap((side) => (sourceOf(game, side) === 'official' ? (game[side] ?? []) : []))));
 
 export interface FanLineupItem {
     id: number;

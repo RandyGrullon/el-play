@@ -149,6 +149,13 @@ async function getJson<T>(path: string, signal?: AbortSignal): Promise<T> {
 
 const retry = (failureCount: number, error: Error) => !(error instanceof ApiError && [400, 404].includes(error.status)) && failureCount < 2;
 
+/**
+ * No se arregla solo releyendo: la ruta o el dato no existen (404), petición inválida (400) o servidor sin cuentas
+ * (503 accounts_disabled). La portada sale entonces con lo que sí hay (el calendario del Lite) y lo dice.
+ */
+export const isPermanent = (error: unknown) =>
+    error instanceof ApiError && (error.status === 404 || error.status === 400 || (error.status === 503 && error.code === 'accounts_disabled'));
+
 export const portadaKeys = {
     games: (league: LeagueId, gamePks: number[]) => ['pro', 'portada', league, gamePks.join(',')] as const
 };
@@ -200,6 +207,9 @@ export const zonedMidnight = (day: string, timeZone: string) => {
     const guess = Date.parse(`${day}T00:00:00Z`);
     return guess - offsetAt(guess, timeZone);
 };
+
+/** Día 'YYYY-MM-DD' de una hora ISO en la zona de la liga */
+export const dayIn = (iso: string, timeZone: string) => new Date(iso).toLocaleDateString('en-CA', { timeZone });
 
 // ---------------------------------------------------------------- Pizarra de la jornada
 
@@ -308,6 +318,55 @@ export const headToHead = (calendar: SeasonCalendar | undefined, a: number, b: n
         else if (winner === b) bWins++;
     }
     return { aWins, bWins, played: aWins + bWins };
+};
+
+/**
+ * Forma de un equipo sacada del calendario del Lite (la semana que se ve): solo sirve de respaldo mientras el servidor
+ * no tenga el calendario PRO. Del más reciente al más viejo.
+ */
+export const formFromSchedule = (games: ScheduleGame[], teamId: number, timeZone: string): FormGame[] =>
+    games
+        .filter((game) => game.state === 'final' && played(game) && (game.away.id === teamId || game.home.id === teamId))
+        .sort((a, b) => b.date.localeCompare(a.date))
+        .map((game) => {
+            const isHome = game.home.id === teamId;
+            const own = isHome ? game.home : game.away;
+            const rival = isHome ? game.away : game.home;
+            return { gamePk: game.gamePk, day: dayIn(game.date, timeZone), phase: null, opponentId: rival.id, isHome, isWin: own.isWinner, runs: own.score ?? 0, runsAllowed: rival.score ?? 0 };
+        });
+
+/** Los próximos juegos de un equipo sacados del calendario del Lite (respaldo, mismo formato que el calendario PRO) */
+export const upcomingFromSchedule = (games: ScheduleGame[], teamId: number, now: number, timeZone: string, n = 3): CalendarGame[] =>
+    games
+        .filter((game) => game.state === 'preview' && played(game) && (game.away.id === teamId || game.home.id === teamId) && Date.parse(game.date) > now - 3 * HOUR)
+        .sort((a, b) => a.date.localeCompare(b.date))
+        .slice(0, n)
+        .map((game) => toCalendarGame(game, timeZone));
+
+/** Un juego del calendario del Lite con la forma del calendario PRO (hoja «Calendario completo» de respaldo) */
+export const toCalendarGame = (game: ScheduleGame, timeZone: string): CalendarGame => {
+    const off = isNotPlayed(game.detailedState);
+    return {
+        gamePk: game.gamePk,
+        date: game.date,
+        day: dayIn(game.date, timeZone),
+        gameType: game.gameType,
+        phase: null,
+        state: off ? (/cancel/i.test(game.detailedState) ? 'cancelled' : 'postponed') : game.state,
+        detailedState: game.detailedState,
+        reason: game.reason ?? null,
+        startTimeTBD: !!game.startTimeTBD,
+        away: { id: game.away.id, score: game.away.score, isWinner: game.state === 'final' ? game.away.isWinner : null },
+        home: { id: game.home.id, score: game.home.score, isWinner: game.state === 'final' ? game.home.isWinner : null },
+        venue: game.venue,
+        description: game.description,
+        doubleHeader: game.doubleHeader ?? null,
+        gameNumber: game.gameNumber ?? null,
+        seriesGameNumber: game.seriesGameNumber ?? null,
+        gamesInSeries: game.gamesInSeries ?? null,
+        ifNecessary: !!game.ifNecessary,
+        dayNight: game.dayNight ?? null
+    };
 };
 
 // ---------------------------------------------------------------- Días

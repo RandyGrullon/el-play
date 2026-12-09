@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import { RotateCcw } from 'lucide-react';
 import type { GameDetail } from '../../../types';
 import { sameName, type PlayEvent } from '../../../lib/playEvents';
 import { proPlayOf, useGamePro, useWinProb, type GamePro, type ProPlay, type WinProb } from '../../../lib/pro/juego';
@@ -91,6 +92,26 @@ const useStage = (total: number, reduce: boolean, onDone: () => void) => {
     }, [total, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
 
     return { ref, close, started };
+};
+
+// ---------------------------------------------------------------- repetición
+
+/** Repetición pedida desde «Jugadas»: va encima de la hoja abierta (como la del Lite) */
+const stageRoot = (event: PlayEvent) => `pa-root${event.replay ? ' pa-root-replay' : ''}`;
+
+/** Lo que oye el lector al tocar la escena: en una repetición, «Repetición» primero */
+const stageLabel = (event: PlayEvent, replay: string, close: string) => (event.replay ? `${replay}. ${close}` : close);
+
+/** Etiqueta «Repetición» (bajo el marcador, a la izquierda) para que no parezca que está pasando ahora */
+const ReplayTag: React.FC<{ event: PlayEvent }> = ({ event }) => {
+    const { t } = useTranslation();
+    if (!event.replay) return null;
+    return (
+        <span className="pa-replay" aria-hidden="true" style={{ left: 10, right: 'auto', marginInline: 0, top: 'calc(env(safe-area-inset-top, 0px) + 64px)' }}>
+            <RotateCcw className="h-3 w-3" aria-hidden="true" />
+            {t('anim.replay')}
+        </span>
+    );
 };
 
 // ---------------------------------------------------------------- marcador de arriba
@@ -367,9 +388,10 @@ const FieldScene: React.FC<FieldSceneProps> = ({ event, play, pro, winProb, scal
         .join('. ');
 
     return createPortal(
-        <div className="pa-root" aria-live="polite">
-            <div className="pa-stage" role="button" tabIndex={-1} aria-label={t('anim.close')} onClick={() => close(true)} style={{ height: `calc(${cine ? 492 : 440}px + env(safe-area-inset-top, 0px))` }}>
+        <div className={stageRoot(event)} aria-live="polite">
+            <div className="pa-stage" role="button" tabIndex={-1} aria-label={stageLabel(event, t('anim.replay'), t('anim.close'))} onClick={() => close(true)} style={{ height: `calc(${cine ? 492 : 440}px + env(safe-area-inset-top, 0px))` }}>
                 <div ref={ref} className="absolute inset-0 flex flex-col overflow-hidden" style={{ background: STAGE_BG, color: INK, paddingTop: 'env(safe-area-inset-top, 0px)', boxShadow: '0 18px 40px rgb(0 0 0 / 0.35)' }}>
+                    <ReplayTag event={event} />
                     <span className="sr-only">{summary}</span>
                     <div aria-hidden="true" className="flex min-h-0 flex-1 flex-col">
                         <ScoreStrip event={event} scored={scored} outs={titled ? outsAfter : outsBefore} count={count} />
@@ -561,9 +583,10 @@ const StrikeoutScene: React.FC<{ event: PlayEvent; scale: number; reduce: boolea
     const pitchText = last && (last.type || last.typeDesc) ? `${pitchTypeName(last, i18n.language)}${last.mph ? ` · ${last.mph.toFixed(1)} mph` : ''}` : null;
 
     return createPortal(
-        <div className="pa-root" aria-live="polite">
-            <div className="pa-stage" role="button" tabIndex={-1} aria-label={t('anim.close')} onClick={() => close(true)} style={{ height: 'calc(440px + env(safe-area-inset-top, 0px))' }}>
+        <div className={stageRoot(event)} aria-live="polite">
+            <div className="pa-stage" role="button" tabIndex={-1} aria-label={stageLabel(event, t('anim.replay'), t('anim.close'))} onClick={() => close(true)} style={{ height: 'calc(440px + env(safe-area-inset-top, 0px))' }}>
                 <div ref={ref} className="absolute inset-0 flex flex-col overflow-hidden" style={{ background: STAGE_BG, color: INK, paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+                    <ReplayTag event={event} />
                     <span className="sr-only">{`${looking ? t('anim.kLooking') : t('anim.k')}. ${sub}. ${pitchText ?? ''}`}</span>
                     <div aria-hidden="true" className="flex flex-1 flex-col">
                         <ScoreStrip event={event} scored outs={stamped ? atBat?.outs ?? 0 : Math.max(0, (atBat?.outs ?? 1) - 1)} count={last && last.b !== null && last.s !== null ? `${last.b}-${last.s}` : null} />
@@ -654,9 +677,10 @@ const ChangeScene: React.FC<{ event: PlayEvent; pro: GamePro | undefined; game: 
         );
 
     return createPortal(
-        <div className="pa-root" aria-live="polite">
-            <div className="pa-stage" role="button" tabIndex={-1} aria-label={t('anim.close')} onClick={() => close(true)} style={{ height: 'calc(440px + env(safe-area-inset-top, 0px))' }}>
+        <div className={stageRoot(event)} aria-live="polite">
+            <div className="pa-stage" role="button" tabIndex={-1} aria-label={stageLabel(event, t('anim.replay'), t('anim.close'))} onClick={() => close(true)} style={{ height: 'calc(440px + env(safe-area-inset-top, 0px))' }}>
                 <div ref={ref} className="absolute inset-0 flex flex-col overflow-hidden" style={{ background: STAGE_BG, color: INK, paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+                    <ReplayTag event={event} />
                     <span className="sr-only">{t('pro.animaciones.change.aria', { team: team.name, in: entering?.name ?? '', out: outgoing?.name ?? '' })}</span>
                     <div aria-hidden="true" className="flex flex-1 flex-col">
                         <ScoreStrip event={event} scored outs={event.atBat?.outs !== null && event.atBat?.complete ? event.atBat.outs ?? 0 : 0} count={null} />
@@ -710,9 +734,10 @@ const NoHitScene: React.FC<{ event: PlayEvent; pro: GamePro | undefined; scale: 
 
     const text = t('pro.animaciones.noHit.text', { team: event.team.name, rival: event.rival.name, n: ordinal(innings, i18n.language) });
     return createPortal(
-        <div className="pa-root" aria-live="polite">
-            <div className="pa-stage" role="button" tabIndex={-1} aria-label={t('anim.close')} onClick={() => close(true)} style={{ height: 'calc(300px + env(safe-area-inset-top, 0px))' }}>
+        <div className={stageRoot(event)} aria-live="polite">
+            <div className="pa-stage" role="button" tabIndex={-1} aria-label={stageLabel(event, t('anim.replay'), t('anim.close'))} onClick={() => close(true)} style={{ height: 'calc(300px + env(safe-area-inset-top, 0px))' }}>
                 <div ref={ref} className="absolute inset-0 flex flex-col overflow-hidden" style={{ background: STAGE_BG, color: INK, paddingTop: 'env(safe-area-inset-top, 0px)' }}>
+                    <ReplayTag event={event} />
                     <span className="sr-only">{`${t('pro.animaciones.noHit.title', { n: ordinal(innings, i18n.language) })}. ${text}`}</span>
                     <div aria-hidden="true" className="flex flex-1 flex-col">
                         <ScoreStrip event={event} scored outs={3} count={null} />

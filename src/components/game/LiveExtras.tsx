@@ -33,8 +33,6 @@ export const PitcherCard: React.FC<{ game: GameDetail }> = ({ game }) => {
     const line = lines.find((item) => item.id === pitcher.id);
     const starter = lines[0]?.id === pitcher.id;
     const pitches = line?.np ?? pitcher.pitches ?? 0;
-    const fatigue = fatigueOf(pitches, starter);
-    const trend = velocityTrend(game, pitcher.id);
 
     return (
         <section className="card p-4" aria-labelledby="pitcher-now">
@@ -75,25 +73,38 @@ export const PitcherCard: React.FC<{ game: GameDetail }> = ({ game }) => {
                 </dl>
             )}
 
-            <div className="mt-3">
-                <div className="flex items-center justify-between text-xs font-bold">
-                    <span className="inline-flex items-center gap-1.5">
-                        <Flame className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
-                        {t('pitcherNow.fatigue')}: {t(`pitcherNow.level.${fatigue.level}`)}
-                    </span>
-                    <span className="tabular-nums text-muted">{t('pitcherNow.pitches', { count: pitches })}</span>
-                </div>
-                <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-raised" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fatigue.share * 100)} aria-label={t('pitcherNow.fatigue')}>
-                    <div className={`h-full rounded-full transition-[width] duration-500 ${FATIGUE_TONE[fatigue.level]}`} style={{ width: `${Math.max(4, fatigue.share * 100)}%` }} />
-                </div>
-                {trend && (
-                    <p className="mt-2 text-xs text-muted">
-                        {t('pitcherNow.velocity', { first: trend.first.toFixed(1), last: trend.last.toFixed(1) })}{' '}
-                        <b className={trend.change <= -1.5 ? 'text-live' : 'text-ink'}>({trend.change > 0 ? '+' : ''}{trend.change.toFixed(1)})</b>
-                    </p>
-                )}
-            </div>
+            <FatigueMeter game={game} pitcherId={pitcher.id} pitches={pitches} starter={starter} className="mt-3" />
         </section>
+    );
+};
+
+/**
+ * El cansancio del lanzador por sus pitcheos del día (abridor o relevista) y, si hay rastreo, cómo va la velocidad de
+ * su recta. En el Lite va en la tarjeta del lanzador; en el PRO, en el duelo (sin el conteo: ya va en su medidor).
+ */
+export const FatigueMeter: React.FC<{ game: GameDetail; pitcherId: number; pitches: number; starter: boolean; showCount?: boolean; className?: string }> = ({ game, pitcherId, pitches, starter, showCount = true, className = '' }) => {
+    const { t } = useTranslation();
+    const fatigue = fatigueOf(pitches, starter);
+    const trend = velocityTrend(game, pitcherId);
+    return (
+        <div className={className}>
+            <div className="flex items-center justify-between text-xs font-bold">
+                <span className="inline-flex items-center gap-1.5">
+                    <Flame className="h-3.5 w-3.5 text-muted" aria-hidden="true" />
+                    {t('pitcherNow.fatigue')}: {t(`pitcherNow.level.${fatigue.level}`)}
+                </span>
+                {showCount && <span className="tabular-nums text-muted">{t('pitcherNow.pitches', { count: pitches })}</span>}
+            </div>
+            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-raised" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(fatigue.share * 100)} aria-label={t('pitcherNow.fatigue')}>
+                <div className={`h-full rounded-full transition-[width] duration-500 ${FATIGUE_TONE[fatigue.level]}`} style={{ width: `${Math.max(4, fatigue.share * 100)}%` }} />
+            </div>
+            {trend && (
+                <p className="mt-2 text-xs text-muted">
+                    {t('pitcherNow.velocity', { first: trend.first.toFixed(1), last: trend.last.toFixed(1) })}{' '}
+                    <b className={trend.change <= -1.5 ? 'text-live' : 'text-ink'}>({trend.change > 0 ? '+' : ''}{trend.change.toFixed(1)})</b>
+                </p>
+            )}
+        </div>
     );
 };
 

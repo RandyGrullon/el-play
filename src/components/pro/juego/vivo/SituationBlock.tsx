@@ -10,6 +10,7 @@ import { Chip, Enter, ProSection, lastName, readableInk, shortName, useElementWi
 import { ZoneField, pitchColor } from '../zona/ZoneField';
 import { absLine } from '../zona/PitchCard';
 import { CountDots, RunnerDiamond, absOf, callText, fmtInches, fmtMph, heightText, ordinal, placeText } from './parts';
+import { FieldButton } from '../../../field/FieldView';
 
 // Situación PRO: diamante grande con los corredores, el conteo y los outs; la zona con el bateador uniformado y
 // los pitcheos del turno del color de su tipo; la lista del turno y la ficha del último pitcheo (o del elegido),
@@ -52,7 +53,10 @@ export const SituationBlock: React.FC<SituationBlockProps> = ({ game, pro, onOpe
             bodyClassName="p-4 space-y-3"
         >
             <div ref={boxRef} className="flex items-center justify-between gap-2">
-                <RunnerDiamond runners={between ? { first: null, second: null, third: null } : game.runners} color={batting.color} size={narrow ? 104 : 128} />
+                {/* Tocar el diamante abre el terreno con las caras de los que están en juego */}
+                <FieldButton gamePk={game.gamePk} runners={game.runners} size={narrow ? 104 : 128}>
+                    <RunnerDiamond runners={between ? { first: null, second: null, third: null } : game.runners} color={batting.color} size={narrow ? 104 : 128} />
+                </FieldButton>
                 <div className="flex items-center gap-3">
                     <div className="text-center">
                         <p className="whitespace-nowrap font-condensed text-[42px] font-extrabold leading-[0.9] tabular-nums min-[360px]:text-[52px]">{between ? '—' : `${game.count.balls}-${game.count.strikes}`}</p>

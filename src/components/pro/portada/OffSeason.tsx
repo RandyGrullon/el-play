@@ -16,10 +16,12 @@ interface OffSeasonProps {
     /** Color de la liga para texto sobre blanco (inkLight: #b45309 en el WBC, 4.5:1 como en el diseño) */
     color: string;
     season?: SeasonOverview | null;
+    /** El servidor no da el momento de la temporada (sin las rutas PRO): no se sabe la fecha */
+    unknown?: boolean;
     timeZone: string;
 }
 
-export const OffSeason: React.FC<OffSeasonProps> = ({ league, leagueName, shortName, color, season, timeZone }) => {
+export const OffSeason: React.FC<OffSeasonProps> = ({ league, leagueName, shortName, color, season, unknown = false, timeZone }) => {
     const { t, i18n } = useTranslation();
     const lang = i18n.language;
     const dates = season?.dates ?? null;
@@ -72,7 +74,7 @@ export const OffSeason: React.FC<OffSeasonProps> = ({ league, leagueName, shortN
                     {dates?.seasonEnd && season?.stage === 'offseason' && (
                         <p>{t(league === 'lidom' ? 'pro.portada.off.ended' : 'pro.portada.off.endedEdition', { season: seasonLabel(season.season, league), date: dayMonth(dates.seasonEnd, lang) })}</p>
                     )}
-                    <p className="text-[13px]">{t(league === 'lidom' ? 'pro.portada.off.noDate' : 'pro.portada.off.noDateEdition')}</p>
+                    <p className="text-[13px]">{unknown ? t('pro.portada.off.noGames') : t(league === 'lidom' ? 'pro.portada.off.noDate' : 'pro.portada.off.noDateEdition')}</p>
                 </div>
             )}
         </section>

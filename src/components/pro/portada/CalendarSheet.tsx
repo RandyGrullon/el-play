@@ -1,16 +1,19 @@
 // Calendario completo de la temporada (de MLB) en una hoja: cada día con sus juegos, el resultado de los terminados
 // y la hora de los que faltan. Si hay un equipo filtrado en la portada, solo sus juegos. Abre en el día de hoy.
+// Si el servidor todavía no tiene el calendario PRO, sale la semana del calendario del Lite con su nota honesta.
 import React, { useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import type { LeagueId } from '../../../types';
+import type { LeagueId, ScheduleGame } from '../../../types';
 import type { CalendarGame } from '../../../types/pro-liga';
 import type { StatsTeam } from '../../../lib/stats';
 import { formatLongDate, formatTime, seasonLabel } from '../../../lib/format';
 import { useProCalendar } from '../../../lib/pro/liga';
+import { isPermanent, toCalendarGame } from '../../../lib/pro/portada';
 import { BottomSheet } from '../../ui/BottomSheet';
 import { ErrorState } from '../../ui/States';
 import { TeamLogo } from '../../ui/TeamLogo';
+import { ProNote } from '../kit';
 
 // Una línea del juego: logo, nombre y carreras (si ya se jugó o se está jugando)
 const TeamLine: React.FC<{ team?: StatsTeam; side: CalendarGame['away']; showScore: boolean; dim: boolean }> = ({ team, side, showScore, dim }) =>
@@ -29,23 +32,34 @@ interface CalendarSheetProps {
     team: number | null;
     today: string;
     timeZone: string;
+    /** Juegos del calendario del Lite (respaldo mientras el servidor no tenga el de la temporada) */
+    fallback: ScheduleGame[];
 }
 
-export const CalendarSheet: React.FC<CalendarSheetProps> = ({ open, onClose, league, team, today, timeZone }) => {
+export const CalendarSheet: React.FC<CalendarSheetProps> = ({ open, onClose, league, team, today, timeZone, fallback }) => {
     const { t, i18n } = useTranslation();
     const lang = i18n.language;
     const calendar = useProCalendar(league, undefined, open);
+    const missing = !calendar.data && isPermanent(calendar.error);
     const todayRef = useRef<HTMLLIElement>(null);
+
+    // Equipos y juegos: los del calendario PRO o, si no hay, los de la semana del Lite
+    const source = useMemo(() => {
+        if (calendar.data) return { teams: calendar.data.teams as Record<string, StatsTeam>, games: calendar.data.games };
+        const teams: Record<string, StatsTeam> = {};
+        for (const game of fallback) for (const side of [game.away, game.home]) teams[side.id] = { id: side.id, abbrev: side.abbrev, name: side.name, color: side.color, logo: side.logo };
+        return { teams, games: [...fallback].sort((a, b) => a.date.localeCompare(b.date)).map((game) => toCalendarGame(game, timeZone)) };
+    }, [calendar.data, fallback, timeZone]);
 
     const days = useMemo(() => {
         const map = new Map<string, CalendarGame[]>();
-        for (const game of calendar.data?.games ?? []) {
+        for (const game of source.games) {
             if (team !== null && game.away.id !== team && game.home.id !== team) continue;
             const day = game.day || new Date(game.date).toLocaleDateString('en-CA', { timeZone });
             map.set(day, [...(map.get(day) ?? []), game]);
         }
         return [...map.entries()].sort(([a], [b]) => a.localeCompare(b));
-    }, [calendar.data, team, timeZone]);
+    }, [source, team, timeZone]);
     const anchor = days.find(([day]) => day >= today)?.[0] ?? days[days.length - 1]?.[0];
 
     // Abre en hoy (o en el próximo día con juegos)
@@ -53,20 +67,26 @@ export const CalendarSheet: React.FC<CalendarSheetProps> = ({ open, onClose, lea
         if (open && anchor) todayRef.current?.scrollIntoView?.({ block: 'start' });
     }, [open, anchor]);
 
-    const teams = calendar.data?.teams ?? {};
+    const teams = source.teams;
     const title = calendar.data ? t('pro.portada.calendar.title', { season: seasonLabel(calendar.data.season, league) }) : t('pro.portada.calendar.titleShort');
     const filtered = team !== null ? teams[team]?.abbrev : null;
+    const pending = calendar.isPending && calendar.fetchStatus !== 'idle' && !missing;
 
     return (
         <BottomSheet open={open} onClose={onClose} title={title} tall>
             {filtered && <p className="mb-2 text-xs font-semibold text-muted">{t('pro.portada.calendar.filtered', { team: filtered })}</p>}
-            {calendar.isPending ? (
+            {missing && fallback.length > 0 && (
+                <ProNote tone="pending" className="mb-3">
+                    {t('pro.portada.calendar.partial')}
+                </ProNote>
+            )}
+            {pending ? (
                 <div className="space-y-2" aria-hidden="true">
                     {[0, 1, 2, 3, 4].map((index) => (
                         <div key={index} className="skeleton h-14 rounded-2xl" />
                     ))}
                 </div>
-            ) : calendar.isError && !calendar.data ? (
+            ) : calendar.isError && !calendar.data && !missing ? (
                 <ErrorState error={calendar.error} onRetry={() => calendar.refetch()} />
             ) : !days.length ? (
                 <p className="py-6 text-center text-sm text-muted">{t('pro.portada.calendar.empty')}</p>

@@ -10,6 +10,7 @@ import type { UseQueryResult } from '@tanstack/react-query';
 import type { Schedule, ScheduleGame, StandingRow } from '../../../types';
 import { formatLongDate, seasonLabel } from '../../../lib/format';
 import { scheduleInterval } from '../../../lib/polling';
+import { useStandings } from '../../../lib/queries';
 import { useProCalendar, useProSeason, useProStandings } from '../../../lib/pro/liga';
 import { useLiveSlate } from '../../../lib/pro/juego';
 import {
@@ -17,12 +18,17 @@ import {
     dayInfo,
     daySummary,
     featuredFinal,
+    formFromSchedule,
     holdLive,
+    isPermanent,
+    lastGames,
     mergeLive,
     proDays,
     seasonProgress,
     shiftDay,
     splitDay,
+    upcomingFromSchedule,
+    upcomingGames,
     usePortadaGames,
     type HeldLive,
     type PortadaPerformer
@@ -45,7 +51,7 @@ import { LiveCardPro } from './LiveCardPro';
 import { OffSeason } from './OffSeason';
 import { Pizarra } from './Pizarra';
 import { PreviewCardCompact, PreviewCardFull, type RowsById } from './PreviewCards';
-import { Termometro } from './Termometro';
+import { Termometro, type ThermoForm, type ThermoTeam } from './Termometro';
 import { MUTED_STRONG, weekdayDay } from './shared';
 
 // Solo se baja si el usuario quiere jugar mientras no hay juegos (el mismo del Lite)
@@ -68,7 +74,21 @@ export interface ProPortadaProps {
 
 type Row = StandingRow & { pro?: { runDiff: number | null } };
 
+type PhaseData<R> = { type: 'lidom'; regular: R[]; roundRobin: R[]; final: R[]; activePhase: 'regular' | 'roundRobin' | 'final' } | { type: 'wbc'; pools: Record<string, R[]> } | { type: 'sdc'; teams: R[] };
+
+/** Filas de posiciones de la fase en juego, en su orden (sirve igual para las PRO y las del Lite) */
+const phaseRows = <R extends StandingRow>(data: PhaseData<R> | undefined): R[] => {
+    if (!data) return [];
+    if (data.type === 'lidom') return data[data.activePhase] ?? [];
+    if (data.type === 'sdc') return data.teams;
+    return Object.values(data.pools)
+        .flat()
+        .sort((a, b) => Number(b.pct) - Number(a.pct) || a.losses - b.losses);
+};
+
 const SKELETON_TILES = [0, 1, 2, 3];
+// Sin calendario del Lite todavía: la misma lista vacía siempre (no rehace el respaldo de la hoja en cada render)
+const NO_GAMES: ScheduleGame[] = [];
 
 export const ProPortada: React.FC<ProPortadaProps> = ({ schedule, byDay, days, today, day, timeZone, onSelectDay, team, onSelectTeam }) => {
     const { t, i18n } = useTranslation();
@@ -81,23 +101,37 @@ export const ProPortada: React.FC<ProPortadaProps> = ({ schedule, byDay, days, t
     const [player, setPlayer] = useState<{ performer: PortadaPerformer; team: ScheduleGame['away'] | null } | null>(null);
 
     const standings = useProStandings(activeLeague);
+    // Respaldo: las posiciones del Lite (la misma consulta de la pantalla Posiciones) mientras el servidor no tenga las PRO
+    const liteStandings = useStandings(activeLeague);
     const season = useProSeason(activeLeague);
     const calendar = useProCalendar(activeLeague);
     const now = Date.now();
     const yesterday = shiftDay(today, -1);
     const tomorrow = shiftDay(today, 1);
+    const allGames = schedule.data?.games;
 
     // Filas de posiciones de la fase en juego, en su orden
     const rows = useMemo<Row[]>(() => {
-        const data = standings.data;
-        if (!data) return [];
-        if (data.type === 'lidom') return data[data.activePhase] ?? [];
-        if (data.type === 'sdc') return data.teams;
-        return Object.values(data.pools)
-            .flat()
-            .sort((a, b) => Number(b.pct) - Number(a.pct) || a.losses - b.losses);
-    }, [standings.data]);
+        const pro = phaseRows<Row>(standings.data);
+        return pro.length ? pro : phaseRows<Row>(liteStandings.data);
+    }, [standings.data, liteStandings.data]);
     const rowsById: RowsById = useMemo(() => new Map(rows.map((row) => [row.team.id, row])), [rows]);
+
+    // Equipos (logo y sigla de los rivales): los del calendario PRO o los del calendario del Lite
+    const teams = useMemo(() => {
+        const map = new Map<number, ThermoTeam>();
+        for (const game of allGames ?? []) for (const side of [game.away, game.home]) map.set(side.id, { id: side.id, abbrev: side.abbrev, logo: side.logo, color: side.color });
+        for (const item of Object.values(calendar.data?.teams ?? {})) map.set(item.id, { id: item.id, abbrev: item.abbrev, logo: item.logo, color: item.color });
+        return map;
+    }, [allGames, calendar.data]);
+    const teamOf = (teamId: number) => teams.get(teamId);
+    // Forma de cada equipo: la de toda la temporada (calendario PRO) o, si no llega, la de la semana del Lite (parcial)
+    const formOf = (teamId: number): ThermoForm | null =>
+        calendar.data
+            ? { last: lastGames(calendar.data, teamId, 5), next: upcomingGames(calendar.data, teamId, now), complete: true }
+            : allGames
+              ? { last: formFromSchedule(allGames, teamId, timeZone).slice(0, 5), next: upcomingFromSchedule(allGames, teamId, now, timeZone), complete: false }
+              : null;
 
     const selected = splitDay(byDay[day] ?? [], team, favoriteTeamId);
     const todaySplit = day === today ? selected : splitDay(byDay[today] ?? [], team, favoriteTeamId);
@@ -278,7 +312,7 @@ export const ProPortada: React.FC<ProPortadaProps> = ({ schedule, byDay, days, t
     return (
         <PullToRefresh
             onRefresh={async () => {
-                await Promise.all([schedule.refetch(), standings.refetch(), livePortada.refetch(), calendar.refetch()]);
+                await Promise.all([schedule.refetch(), standings.refetch(), liteStandings.refetch(), livePortada.refetch(), calendar.refetch()]);
             }}
         >
             <div className="flex flex-col gap-4 pb-6 pt-5">
@@ -332,7 +366,7 @@ export const ProPortada: React.FC<ProPortadaProps> = ({ schedule, byDay, days, t
                         <>
                             <Pizarra summary={summary} progress={progress} league={activeLeague} today={today} timeZone={timeZone} />
                             {rows.length > 1 && (
-                                <Termometro rows={rows} live={liveTeams} selected={team} onSelect={onSelectTeam} calendar={calendar.data} today={today} timeZone={timeZone} now={now} />
+                                <Termometro rows={rows} live={liveTeams} selected={team} onSelect={onSelectTeam} formOf={formOf} teamOf={teamOf} today={today} timeZone={timeZone} />
                             )}
                             <DayChipsPro days={infos} selected={day} today={today} onSelect={onSelectDay} />
                             {feed}
@@ -347,7 +381,15 @@ export const ProPortada: React.FC<ProPortadaProps> = ({ schedule, byDay, days, t
                     ) : (
                         <>
                             <Enter>
-                                <OffSeason league={activeLeague} leagueName={leagueName} shortName={leagueConfig.shortName} color={leagueConfig.inkLight} season={season.data} timeZone={timeZone} />
+                                <OffSeason
+                                    league={activeLeague}
+                                    leagueName={leagueName}
+                                    shortName={leagueConfig.shortName}
+                                    color={leagueConfig.inkLight}
+                                    season={season.data}
+                                    unknown={!season.data && isPermanent(season.error)}
+                                    timeZone={timeZone}
+                                />
                             </Enter>
                             {!playing && (
                                 <ProButton className="self-start" icon={<Gamepad2 className="h-[18px] w-[18px]" aria-hidden="true" />} onClick={() => setPlaying(true)}>
@@ -364,7 +406,7 @@ export const ProPortada: React.FC<ProPortadaProps> = ({ schedule, byDay, days, t
                 </div>
             </div>
             <LeagueSheetPro open={leaguesOpen} onClose={() => setLeaguesOpen(false)} />
-            <CalendarSheet open={calendarOpen} onClose={() => setCalendarOpen(false)} league={activeLeague} team={team} today={today} timeZone={timeZone} />
+            <CalendarSheet open={calendarOpen} onClose={() => setCalendarOpen(false)} league={activeLeague} team={team} today={today} timeZone={timeZone} fallback={allGames ?? NO_GAMES} />
             {player && (
                 <Suspense fallback={null}>
                     <PlayerSheet

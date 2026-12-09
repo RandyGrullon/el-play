@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Home, Menu, Radio, Sparkles, BarChart3 } from 'lucide-react';
@@ -30,8 +30,11 @@ import { usePreferences } from '../../store/preferences';
 import { ErrorBoundary } from '../common/ErrorBoundary';
 import { useIsPro, useUiModeSync } from '../../lib/pro';
 import { useMotion } from '../../lib/motion';
-import { ProPlayDirector } from '../pro/animaciones/ProPlayDirector';
 import { plainClick, withViewTransition } from '../pro/animaciones/viewTransition';
+
+// El director de las animaciones PRO arrastra todas las animaciones (unos 100 KB): solo se baja con el PRO encendido,
+// así la primera carga del Lite pesa lo mismo que antes
+const ProPlayDirector = lazy(() => import('../pro/animaciones/ProPlayDirector').then((module) => ({ default: module.ProPlayDirector })));
 
 /** Avisa lo que suma tu equipo del Fantasy mientras la app está abierta (en cualquier página) */
 const FantasyWatcher: React.FC = () => {
@@ -276,7 +279,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <FantasyWatcher />
             <AlertsWatcher />
             {/* Modo PRO: las animaciones de jugada del juego abierto (en el Lite las pinta GamePage) */}
-            {pro && <ProPlayDirector />}
+            {pro && (<Suspense fallback={null}><ProPlayDirector /></Suspense>)}
         </div>
         </FieldViewProvider>
     );

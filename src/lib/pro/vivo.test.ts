@@ -5,6 +5,7 @@ import {
     PLATE_FRONT,
     basesBefore,
     boardRows,
+    contactByBatter,
     countBefore,
     countryShort,
     fastballTrend,
@@ -14,11 +15,13 @@ import {
     gameErrors,
     hbView,
     highPressure,
+    inBarrel,
     isSwing,
     isWhiff,
     keyPlays,
     paCode,
     pitchItems,
+    pitchedInnings,
     probBefore,
     seasonContext,
     spinClock,
@@ -118,6 +121,26 @@ describe('mezcla por tipo', () => {
         ]);
         expect(trend.delta).toBe(-1.3);
         expect(fastballTrend([{ pitch: pitch({ type: 'SL' }), atBat: atBat() }])).toBeNull();
+    });
+
+    it('promedio de la recta en su primera entrada (la raya de referencia)', () => {
+        const items = [
+            { pitch: pitch({ type: 'FF', mph: 96 }), atBat: atBat({ inning: 4 }) },
+            { pitch: pitch({ type: 'FF', mph: 94 }), atBat: atBat({ inning: 4 }) },
+            { pitch: pitch({ type: 'FF', mph: 93 }), atBat: atBat({ inning: 5 }) }
+        ];
+        const trend = fastballTrend(items)!;
+        expect(trend.firstAvg).toBe(95);
+        expect(trend.firstInning).toBe(4);
+        expect(trend.delta).toBe(-2);
+    });
+
+    it('entradas en que lanzó: «Relevo · 4.ª a 6.ª»', () => {
+        const relief = { id: 12345678, name: 'Relevista De Prueba', hand: 'L' };
+        const turns = [atBat({ inning: 4, pitcher: relief }), atBat({ inning: 3 }), atBat({ inning: 6, pitcher: relief }), atBat({ inning: 5, pitcher: relief })];
+        expect(pitchedInnings(turns, 12345678)).toEqual([4, 6]);
+        expect(pitchedInnings(turns, 9)).toEqual([3, 3]);
+        expect(pitchedInnings(turns, 87654321)).toBeNull();
     });
 });
 
@@ -300,6 +323,31 @@ describe('peloteros, parque y temporada', () => {
         expect(fenceDistances({ leftLine: 335, leftCenter: null, center: 411, rightCenter: 385, rightLine: 335 })).toEqual([335, 373, 411, 385, 335]);
         expect(fenceDistances({ leftLine: null, leftCenter: null, center: null, rightCenter: null, rightLine: null })).toBeNull();
         expect(fenceDistances(null)).toBeNull();
+    });
+
+    it('franja barrel: desde 98 mph entre 26° y 30°, y se abre con la velocidad', () => {
+        expect(inBarrel(98, 28)).toBe(true);
+        expect(inBarrel(98, 25)).toBe(false);
+        expect(inBarrel(97.9, 28)).toBe(false);
+        expect(inBarrel(105, 20)).toBe(true);
+        expect(inBarrel(116, 8)).toBe(true);
+        expect(inBarrel(116, 50)).toBe(true);
+        expect(inBarrel(120, 51)).toBe(false);
+        expect(inBarrel(null, 28)).toBe(false);
+        expect(inBarrel(100, undefined)).toBe(false);
+    });
+
+    it('contacto por bateador: promedio y máxima de los batazos con velocidad, de más a menos duro', () => {
+        const ball = (id: number, name: string, ev: number | null, side: 'away' | 'home' = 'away') => ({
+            atBat: atBat({ batter: { id, name, side: 'R' } }),
+            pitch: pitch({ r: 'inplay', code: 'X', hit: { ev, la: 10, dist: null } }),
+            side
+        });
+        const rows = contactByBatter([ball(11111111, 'Bateador Uno', 90), ball(11111111, 'Bateador Uno', 100), ball(22222222, 'Bateador Dos', 101, 'home'), ball(33333333, 'Bateador Tres', null)]);
+        expect(rows.map((row) => row.id)).toEqual([22222222, 11111111]);
+        expect(rows[1]).toMatchObject({ name: 'Bateador Uno', side: 'away', evs: [90, 100], avg: 95, max: 100 });
+        expect(rows[0].side).toBe('home');
+        expect(contactByBatter([ball(11111111, 'Bateador Uno', 90), ball(22222222, 'Bateador Dos', 95)], 1)).toHaveLength(1);
     });
 
     it('juegos antes de hoy y la temporada anterior', () => {

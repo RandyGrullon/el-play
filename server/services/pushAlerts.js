@@ -1,12 +1,14 @@
 const env = require('../utils/env');
 const { LEAGUES } = require('../config/constants');
 const { sendPush } = require('./webPush');
+const { expoMessage, expoToken, isExpo, sendExpo } = require('./expoPush');
 
 // Avisos con la app cerrada (Web Push). Las suscripciones viven en Supabase (supabase/2026-10-23-avisos-push.sql):
 // se guardan con push_save y se leen solo con el secreto (push_targets), así nadie más ve a quién se le avisa.
 // Supabase llama cada minuto a /api/v2/push/run (pg_cron + pg_net); aquí se mira el calendario y se avisa:
 // 10 minutos antes, al cantar playball, el resultado final y un juego sin hit desde la 6.ª; y, de los juegos en vivo que
 // alguien sigue, jugada a jugada: jonrones, cambio de ventaja, carreras y hits (uno por jugada, el más importante).
+// La app del teléfono se suscribe igual, con su token de Expo (expoPush.js): sus avisos salen por Expo y no por Web Push.
 
 // Jugada a jugada (con el detalle del juego): carreras, cambio de ventaja, jonrones y hits
 const PLAY_KINDS = ['runs', 'lead', 'hr', 'hits'];
@@ -43,13 +45,18 @@ const rpc = async (fn, args) => {
 const PUSH_HOSTS = /^https:\/\/([a-z0-9-]+\.)*(googleapis\.com|mozilla\.com|mozaws\.net|windows\.com|notify\.windows\.com|push\.apple\.com)\//i;
 const ints = (list, max) => (Array.isArray(list) ? [...new Set(list.map(Number).filter((n) => Number.isInteger(n) && n > 0 && n < 1e8))].slice(-max) : []);
 
-/** Valida lo que manda la app; null si no sirve */
+/**
+ * Valida lo que manda la app; null si no sirve. Del navegador: un servicio de avisos conocido y sus llaves. De la app del
+ * teléfono: endpoint = https://exp.host/--/api/v2/push/send#ExponentPushToken[…] y las llaves 'expo'.
+ */
 const cleanSubscription = (body = {}) => {
     const endpoint = body.subscription?.endpoint;
     const p256dh = body.subscription?.keys?.p256dh;
     const auth = body.subscription?.keys?.auth;
-    if (typeof endpoint !== 'string' || endpoint.length > 1000 || !PUSH_HOSTS.test(endpoint)) return null;
-    if (typeof p256dh !== 'string' || !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || typeof auth !== 'string' || !/^[A-Za-z0-9_-]{16,32}$/.test(auth)) return null;
+    if (typeof endpoint !== 'string' || endpoint.length > 1000) return null;
+    const expo = !!expoToken(endpoint) && p256dh === 'expo' && auth === 'expo';
+    if (!expo && !PUSH_HOSTS.test(endpoint)) return null;
+    if (!expo && (typeof p256dh !== 'string' || !/^[A-Za-z0-9_-]{80,100}$/.test(p256dh) || typeof auth !== 'string' || !/^[A-Za-z0-9_-]{16,32}$/.test(auth))) return null;
     const kinds = Object.fromEntries(KINDS.map((kind) => [kind, body.kinds?.[kind] !== false]));
     return { endpoint, p256dh, auth, games: ints(body.games, MAX_GAMES), teams: ints(body.teams, MAX_TEAMS), kinds, lang: body.lang === 'en' ? 'en' : 'es' };
 };
@@ -232,13 +239,25 @@ const runPush = async ({ fetchSchedule, fetchGame, now = Date.now(), secret = en
     const subs = (await rpc('push_targets', { run_secret: secret })) || [];
     let sent = 0;
     let removed = 0;
-    const deliver = async (sub, message, options) => {
+    const forgotten = new Set();
+    const forget = async (sub) => {
+        if (forgotten.has(sub.endpoint)) return;
+        forgotten.add(sub.endpoint);
+        removed += 1;
+        await rpc('push_forget', { run_secret: secret, sub_endpoint: sub.endpoint }).catch(() => null);
+    };
+    // Los de la app del teléfono se juntan y salen al final por Expo, de a 100 por pedido
+    const expoQueue = [];
+    /** alert: { title, body, key, gamePk } */
+    const deliver = async (sub, alert, options) => {
+        if (isExpo(sub)) {
+            expoQueue.push([sub, expoMessage(sub, alert, options)]);
+            return;
+        }
+        const message = { title: alert.title, body: alert.body, tag: alert.key, url: `/juego/${alert.gamePk}` };
         const status = await sendPush(sub, message, vapid, options).catch(() => 0);
         if (status === 201 || status === 200) sent += 1;
-        if (status === 404 || status === 410) {
-            removed += 1;
-            await rpc('push_forget', { run_secret: secret, sub_endpoint: sub.endpoint }).catch(() => null);
-        }
+        if (status === 404 || status === 410) await forget(sub);
     };
     // Una sola vez por aviso aunque dos instancias corran a la vez
     const claim = (key) => rpc('push_claim', { run_secret: secret, event_key: key });
@@ -249,7 +268,7 @@ const runPush = async ({ fetchSchedule, fetchGame, now = Date.now(), secret = en
         await Promise.all(
             targets.map((sub) => {
                 const [title, body] = TEXTS[sub.lang === 'en' ? 'en' : 'es'][event.kind](event.game, event.pitching, event.batting);
-                return deliver(sub, { title, body, tag: event.key, url: `/juego/${event.game.gamePk}` }, { topic: `g${event.game.gamePk}${event.kind}`, ttl: event.kind === 'final' ? 3600 : 600 });
+                return deliver(sub, { title, body, key: event.key, gamePk: event.game.gamePk }, { topic: `g${event.game.gamePk}${event.kind}`, ttl: event.kind === 'final' ? 3600 : 600 });
             })
         );
     }
@@ -265,7 +284,16 @@ const runPush = async ({ fetchSchedule, fetchGame, now = Date.now(), secret = en
         if (!messages.length || !(await claim(event.key))) continue;
         const pk = event.game.gamePk;
         // Si el teléfono estaba sin señal, al volver solo le llega la última jugada del juego (Topic) y nada de hace más de 5 min
-        await Promise.all(messages.map(([sub, message]) => deliver(sub, { title: message.title, body: message.body, tag: event.key, url: `/juego/${pk}` }, { topic: `g${pk}play`, ttl: 300 })));
+        await Promise.all(messages.map(([sub, message]) => deliver(sub, { title: message.title, body: message.body, key: event.key, gamePk: pk }, { topic: `g${pk}play`, ttl: 300 })));
+    }
+
+    if (expoQueue.length) {
+        const results = await sendExpo(expoQueue.map(([, message]) => message)).catch(() => []);
+        for (const [index, [sub]] of expoQueue.entries()) {
+            if (results[index] === 'ok') sent += 1;
+            // DeviceNotRegistered: la app se desinstaló o el token ya no sirve (como el 404/410 del navegador)
+            if (results[index] === 'gone') await forget(sub);
+        }
     }
     return { events: events.length, plays: plays.length, sent, removed };
 };

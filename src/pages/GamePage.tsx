@@ -56,6 +56,9 @@ import { TeamLogo } from '../components/ui/TeamLogo';
 import { ErrorState, NotFoundCard, OfflineState, Skeleton, waitingForNetwork } from '../components/ui/States';
 import { PullToRefresh } from '../components/common/PullToRefresh';
 import { ProGame } from '../components/pro/juego/ProGame';
+import { ProReplayAnimation } from '../components/pro/animaciones/ProPlayDirector';
+import { useProStage } from '../components/pro/animaciones/stageState';
+import { ReplayContext, type ReplayApi } from '../components/gamecast/replay';
 import { useIsPro } from '../lib/pro';
 
 type Sheet = 'zone' | 'plays' | 'box' | null;
@@ -406,11 +409,15 @@ export const GamePage: React.FC = () => {
     }, [gamePk]);
     // Con las animaciones apagadas en «Más» o si el sistema pide menos movimiento, el historial no ofrece repetir
     const canReplay = playAnimations && !reducedMotion;
-    // Desde la hoja de jugadas o desde la cronología del juego en vivo (ahí también los robos, cambios de lanzador y emergentes)
+    // En PRO las animaciones en vivo las saca el director de AppShell (su propia cola): también cuentan como «saliendo»
+    const proStage = useProStage();
+    const liveBusy = plays.length > 0 || (pro && proStage.live);
+    // Desde la hoja de jugadas o desde la cronología del juego en vivo (ahí también los robos, cambios de lanzador y emergentes);
+    // en PRO, desde la pestaña «Jugadas» (y su hoja), con la escena PRO
     const startReplay = (atBatIndex: number, actionIndex?: number) => {
         // Con una animación en vivo saliendo, el toque también se ignora
-        if (!game || !canReplay || plays.length > 0) return;
-        const event = actionIndex === undefined ? replayEventOf(game, atBatIndex) : replayActionOf(game, atBatIndex, actionIndex);
+        if (!game || !canReplay || liveBusy) return;
+        const event = actionIndex === undefined ? replayEventOf(game, atBatIndex, { pro }) : replayActionOf(game, atBatIndex, actionIndex, { pro });
         const started = event ? replayGate.start(gate.current, Date.now()) : null;
         if (!event || !started) return;
         gate.current = started;
@@ -423,7 +430,15 @@ export const GamePage: React.FC = () => {
         window.clearTimeout(cooldown.current);
         cooldown.current = window.setTimeout(() => setReplayCooling(false), REPLAY_COOLDOWN_MS);
     };
-    const replayLocked = !!replay || replayCooling || plays.length > 0;
+    const replayLocked = !!replay || replayCooling || liveBusy;
+    // PRO: los turnos cuyo resultado tiene escena (los mismos que salen en vivo) y el candado, para las filas de «Jugadas»
+    const proReplayable = useMemo(() => {
+        const atBats = new Set<number>();
+        if (!game || !pro || !canReplay) return atBats;
+        for (const atBat of game.atBats) if (atBat.complete && replayEventOf(game, atBat.i, { pro: true })) atBats.add(atBat.i);
+        return atBats;
+    }, [game, pro, canReplay]);
+    const proReplay: ReplayApi | null = pro && canReplay ? { can: (atBatIndex) => proReplayable.has(atBatIndex), locked: replayLocked, replay: (atBatIndex) => startReplay(atBatIndex) } : null;
 
     useEffect(() => {
         if (game && gamePk && tracked.current !== gamePk) {
@@ -503,7 +518,9 @@ export const GamePage: React.FC = () => {
                 <>
                     {/* El aviso de juego detenido (y el botón que quita la lluvia, la niebla o el apagón) va bajo la cabecera, como en la app */}
                     {delayNotice && <div className="px-4 pt-4">{delayNotice}</div>}
-                    <ProGame game={game} onShare={shareGame} onSharePerformer={sharePerformer} fetchedAt={query.dataUpdatedAt} />
+                    <ReplayContext.Provider value={proReplay}>
+                        <ProGame game={game} onShare={shareGame} onSharePerformer={sharePerformer} fetchedAt={query.dataUpdatedAt} />
+                    </ReplayContext.Provider>
                 </>
             ) : game.state === 'live' ? (
                 <LiveView game={game} open={setSheet} onShare={shareGame} notice={delayNotice} replay={canReplay ? { locked: replayLocked, onReplay: startReplay } : undefined} />
@@ -521,7 +538,9 @@ export const GamePage: React.FC = () => {
             {playball && game && <PlayballOverlay away={game.away.abbrev} home={game.home.abbrev} onDone={() => setPlayball(false)} />}
 
             {/* La repetición va primero: lo que llegue en vivo mientras sale espera en su cola */}
-            {replay ? (
+            {replay && pro && game ? (
+                <ProReplayAnimation key={replay.key} event={replay} game={game} onDone={endReplay} />
+            ) : replay ? (
                 <PlayAnimation key={replay.key} event={replay} onDone={endReplay} />
             ) : (
                 plays[0] && <PlayAnimation key={plays[0].key} event={plays[0]} onDone={() => setPlays((queue) => queue.slice(1))} />

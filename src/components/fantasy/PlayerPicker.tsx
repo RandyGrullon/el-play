@@ -350,7 +350,7 @@ const PickerItem: React.FC<{
 };
 
 /** Botón de la ficha abierta desde el selector: agregar o quitar sin volver a la lista */
-const PickerAction: React.FC<{ day: FantasyDay; entry: DayEntry; player: FantasyPlayer; onDone: () => void }> = ({ day, entry, player, onDone }) => {
+export const PickerAction: React.FC<{ day: FantasyDay; entry: DayEntry; player: FantasyPlayer; onDone: () => void }> = ({ day, entry, player, onDone }) => {
     const { t, i18n } = useTranslation();
     const inTeam = entry.lineup.includes(player.id);
     const problem = canAdd(day, entry, player);

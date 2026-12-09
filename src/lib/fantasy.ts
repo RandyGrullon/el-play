@@ -577,6 +577,22 @@ export const setCaptain = (day: FantasyDay, entry: DayEntry, player: FantasyPlay
 };
 
 /**
+ * «Cambiar» del modo PRO: sale `out` (si su juego no ha empezado) y entra `player` con las mismas reglas de agregar; si
+ * `out` era el capitán, la corona pasa al que entra. Es un solo cambio: «Deshacer» lo vuelve atrás de una vez.
+ */
+export const replacePlayer = (day: FantasyDay, entry: DayEntry, out: FantasyPlayer, player: FantasyPlayer, now = Date.now()) => {
+    if (!entry.lineup.includes(out.id) || isLocked(day, out, now)) return false;
+    const base = { ...entry, lineup: entry.lineup.filter((id) => id !== out.id), captain: entry.captain === out.id ? null : entry.captain };
+    if (canAdd(day, base, player, now)) return false;
+    update(
+        day,
+        (current) => ({ ...current, lineup: [...current.lineup.filter((id) => id !== out.id), player.id], captain: current.captain === out.id ? player.id : current.captain }),
+        { kind: 'add', playerId: player.id }
+    );
+    return true;
+};
+
+/**
  * Pone un equipo entero (el sugerido, o «Completar con los mejores»): los peloteros ya cerrados se quedan y el capitán
  * cerrado no se cambia; del resto entra lo que se pide si su juego no ha empezado.
  */

@@ -258,6 +258,60 @@ describe('replayEventOf: el error y el turno que cerró un corredor', () => {
     });
 });
 
+describe('replayEventOf con { pro: true }: la escena PRO de la jugada, con el marcador de ese momento', () => {
+    it('sencillo que empuja una: carreras de la jugada en proRuns y los equipos con el marcador de después de ese turno', () => {
+        const atBats = [ab(0, 'single', { post: 1 }), ab(1, 'single', { away: 1, scoring: true, rbi: 1 }), ab(2, 'strikeout', { away: 1, outs: 1 })];
+        const g = game(atBats, { away: team(99991, 'UNO', 5), home: team(99992, 'DOS', 3) });
+        const event = replayEventOf(g, 1, { pro: true });
+        expect(event).toMatchObject({ key: 'replay-1', kind: 'single', replay: true, proRuns: { count: 1, away: 1, home: 0 }, atBat: atBats[1] });
+        // El marcador de entonces (1-0), no el de ahora (5-3)
+        expect(event?.away.runs).toBe(1);
+        expect(event?.home.runs).toBe(0);
+        expect(event?.team.runs).toBe(1);
+        // En el PRO las bases no se arman aquí (las pone la escena con el recorrido de los corredores)
+        expect(event?.bases).toBeNull();
+    });
+
+    it('sin carreras no lleva proRuns; el ponche lo celebra el equipo que lanza', () => {
+        const atBats = [ab(0, 'strikeout', { outs: 1 })];
+        const event = replayEventOf(game(atBats), 0, { pro: true });
+        expect(event).toMatchObject({ key: 'replay-0', kind: 'k', replay: true });
+        expect(event?.proRuns).toBeUndefined();
+        expect(event?.team.abbrev).toBe('DOS');
+    });
+
+    it('resultado que no se anima pero entraron carreras (selección con carrera): la carrera', () => {
+        const atBats = [ab(0, 'fielders_choice', { away: 1, scoring: true })];
+        expect(replayEventOf(game(atBats), 0, { pro: true })).toMatchObject({ key: 'replay-0', kind: 'run', replay: true, proRuns: { count: 1, away: 1, home: 0 } });
+        // Sin carreras, nada
+        expect(replayEventOf(game([ab(0, 'fielders_choice')]), 0, { pro: true })).toBeNull();
+    });
+
+    it('el dejado en el terreno es la jugada de siempre (sin «¡En el terreno!»), con su carrera', () => {
+        const atBats = [ab(0, 'strikeout', { inning: 9, outs: 3 }), ab(1, 'home_run', { inning: 9, top: false, home: 1, scoring: true, rbi: 1 })];
+        const final = game(atBats, { state: 'final', home: team(99992, 'DOS', 1, true) } as Partial<GameDetail>);
+        const event = replayEventOf(final, 1, { pro: true });
+        expect(event).toMatchObject({ key: 'replay-1', kind: 'hr', replay: true, proRuns: { count: 1, away: 0, home: 1 } });
+        expect(event?.team.abbrev).toBe('DOS');
+        // El Lite sigue igual
+        expect(replayEventOf(final, 1)).toMatchObject({ kind: 'walkoff' });
+    });
+
+    it('turno sin terminar o que no existe → null; el que cerró un corredor repite ese robo', () => {
+        expect(replayEventOf(game([ab(0, null)]), 0, { pro: true })).toBeNull();
+        expect(replayEventOf(game([ab(0, 'single')]), 9, { pro: true })).toBeNull();
+        const atBats = [ab(0, 'single', { post: 1 }), ab(1, 'caught_stealing_3b', { outs: 3, actions: [STEAL_2B, MOUND, CAUGHT_3B] })];
+        expect(replayEventOf(withBox(atBats), 1, { pro: true })).toMatchObject({ key: 'replay-1-2', kind: 'steal', replay: true, action: 2, steal: { base: 3, caught: true } });
+    });
+
+    it('replayActionOf con { pro: true }: también el lanzamiento descontrolado (el Lite no lo anima)', () => {
+        const atBats = [ab(0, 'single', { actions: [MOUND, WILD] })];
+        expect(replayActionOf(withBox(atBats), 0, 1, { pro: true })).toMatchObject({ key: 'replay-0-1', kind: 'wildPitch', wild: 'wp', replay: true, action: 1 });
+        expect(replayActionOf(withBox(atBats), 0, 1)).toBeNull();
+        expect(replayActionOf(withBox(atBats), 0, 0, { pro: true })).toBeNull();
+    });
+});
+
 describe('newPlayEvents: las acciones en vivo salen igual que antes (misma clave y la misma animación que la repetición)', () => {
     it('emergente, robo y cambio de lanzador con sus claves de siempre (sub-/act-), antes del resultado del turno', () => {
         const prev = withBox([ab(0, 'field_out'), ab(1, null)]);

@@ -4,6 +4,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { AtBat, GameDetail, LeagueId, Pitch } from '../../types';
 import type { GamePro, ProPitch, ProPlay, WinProb } from './juego';
+import type { BattedBall } from '../baseball';
 import { ApiError } from '../api';
 import { usePlayer, type PlayerDetail } from '../stats';
 
@@ -156,7 +157,13 @@ export const fastballTrend = (items: Pick<PitchItem, 'pitch' | 'atBat'>[]) => {
     const first = mean(points.filter((point) => point.inning === innings[0]).map((point) => point.mph));
     const last = mean(points.filter((point) => point.inning === innings[innings.length - 1]).map((point) => point.mph));
     const delta = innings.length > 1 && first !== null && last !== null ? Math.round((last - first) * 10) / 10 : null;
-    return { type, points: points.map(({ n, mph }) => ({ n, mph })), firstInning: innings[0], lastInning: innings[innings.length - 1], delta };
+    return { type, points: points.map(({ n, mph }) => ({ n, mph })), firstInning: innings[0], lastInning: innings[innings.length - 1], delta, firstAvg: first };
+};
+
+/** Primera y última entrada en que lanzó un lanzador en el juego (null si todavía no ha tirado) */
+export const pitchedInnings = (atBats: Pick<AtBat, 'inning' | 'pitcher'>[], pitcherId: number): [number, number] | null => {
+    const innings = atBats.filter((atBat) => atBat.pitcher.id === pitcherId).map((atBat) => atBat.inning);
+    return innings.length ? [Math.min(...innings), Math.max(...innings)] : null;
 };
 
 // ---------------------------------------------------------------- Zona en palabras
@@ -534,6 +541,44 @@ export const probBefore = (winProb: WinProb | undefined, i: number, side: 'away'
 export const fenceDistances = (field: { leftLine: number | null; leftCenter: number | null; center: number | null; rightCenter: number | null; rightLine: number | null } | null) => {
     if (!field || !field.leftLine || !field.center || !field.rightLine) return null;
     return [field.leftLine, field.leftCenter ?? (field.leftLine + field.center) / 2, field.center, field.rightCenter ?? (field.rightLine + field.center) / 2, field.rightLine];
+};
+
+// ---------------------------------------------------------------- Contacto
+
+/**
+ * ¿Cae en la franja barrel de Statcast? Desde 98 mph entre 26° y 30°, y se abre hasta 8°-50° a 116 mph (la misma
+ * franja que se dibuja; es referencia, MLB no la marca en LIDOM).
+ */
+export const inBarrel = (ev: number | null | undefined, la: number | null | undefined) => {
+    if (typeof ev !== 'number' || typeof la !== 'number' || ev < 98) return false;
+    const over = Math.min(18, ev - 98);
+    return la >= 26 - over && la <= 30 + (over * 20) / 18;
+};
+
+export interface BatterContact {
+    id: number;
+    name: string;
+    side: 'away' | 'home';
+    /** Velocidades de salida de sus batazos con rastreo */
+    evs: number[];
+    avg: number;
+    max: number;
+}
+
+/** Promedio y máxima de velocidad de salida por bateador (solo batazos con velocidad), de más a menos duro */
+export const contactByBatter = (balls: Pick<BattedBall, 'atBat' | 'pitch' | 'side'>[], limit = 8): BatterContact[] => {
+    const map = new Map<number, { name: string; side: 'away' | 'home'; evs: number[] }>();
+    for (const ball of balls) {
+        const ev = ball.pitch.hit?.ev;
+        if (typeof ev !== 'number') continue;
+        const row = map.get(ball.atBat.batter.id) ?? { name: ball.atBat.batter.name, side: ball.side, evs: [] };
+        row.evs.push(ev);
+        map.set(ball.atBat.batter.id, row);
+    }
+    return [...map.entries()]
+        .map(([id, row]) => ({ id, ...row, avg: row.evs.reduce((sum, ev) => sum + ev, 0) / row.evs.length, max: Math.max(...row.evs) }))
+        .sort((a, b) => b.avg - a.avg)
+        .slice(0, limit);
 };
 
 // ---------------------------------------------------------------- Repertorio de la temporada (/api/v2/pro/arsenal)

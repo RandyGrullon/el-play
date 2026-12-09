@@ -1,14 +1,17 @@
 import { describe, it, expect } from 'vitest';
+import { ApiError } from '../api';
 import type { ScheduleGame, ScheduleTeam } from '../../types';
 import type { CalendarGame, SeasonCalendar, SeasonOverview } from '../../types/pro-liga';
 import type { LiveSlate } from './juego';
 import {
     bestOfDay,
     compareProgress,
+    dayIn,
     dayInfo,
     daySummary,
     daysBetween,
     featuredFinal,
+    formFromSchedule,
     gameInfoParts,
     gameList,
     headToHead,
@@ -17,6 +20,7 @@ import {
     inningPoints,
     inningSpans,
     inningsShown,
+    isPermanent,
     joinNames,
     keyPlayEffect,
     lastGames,
@@ -35,6 +39,8 @@ import {
     splitDay,
     TEAM_TEXT_MIX,
     teamFill,
+    toCalendarGame,
+    upcomingFromSchedule,
     upcomingGames,
     winFraction,
     zonedMidnight,
@@ -562,5 +568,63 @@ describe('color de equipo como texto', () => {
             const text = mix(color, theme.ink, 1 - TEAM_TEXT_MIX);
             expect(contrastRatio(text, theme.surface)).toBeGreaterThanOrEqual(4.5);
         }
+    });
+});
+
+describe('respaldo con el calendario del Lite (datos parciales)', () => {
+    // Equipos y juegos ficticios
+    const AAA = 90001;
+    const BBB = 90002;
+    const CCC = 90003;
+    const ZONE = 'America/Santo_Domingo';
+    const NOW = Date.parse('2030-01-10T15:00:00Z');
+    const week = [
+        game(990001, '2030-01-08T23:00:00Z', 'final', team(AAA, 'AAA', '#123456', 3, true), team(BBB, 'BBB', '#654321', 1)),
+        game(990002, '2030-01-09T23:00:00Z', 'final', team(CCC, 'CCC', '#abcdef', 7, true), team(AAA, 'AAA', '#123456', 2)),
+        game(990003, '2030-01-07T23:00:00Z', 'final', team(AAA, 'AAA', '#123456', 4), team(CCC, 'CCC', '#abcdef', 4), { detailedState: 'Postponed' }),
+        game(990004, '2030-01-11T23:00:00Z', 'preview', team(BBB, 'BBB', '#654321'), team(AAA, 'AAA', '#123456'), { reason: 'Rain', doubleHeader: 'S', gameNumber: 2, dayNight: 'night' }),
+        game(990005, '2030-01-10T23:00:00Z', 'preview', team(AAA, 'AAA', '#123456'), team(CCC, 'CCC', '#abcdef'), { startTimeTBD: true }),
+        game(990006, '2030-01-12T23:00:00Z', 'preview', team(CCC, 'CCC', '#abcdef'), team(AAA, 'AAA', '#123456'), { detailedState: 'Cancelled' }),
+        game(990007, '2030-01-13T23:00:00Z', 'preview', team(AAA, 'AAA', '#123456'), team(BBB, 'BBB', '#654321')),
+        game(990008, '2030-01-14T23:00:00Z', 'preview', team(BBB, 'BBB', '#654321'), team(AAA, 'AAA', '#123456'))
+    ];
+
+    it('día de la liga de una hora ISO', () => {
+        // 11:00 p. m. UTC del 8 son las 7:00 p. m. del 8 en RD; las 2:00 a. m. UTC del 9 todavía son el 8
+        expect(dayIn('2030-01-08T23:00:00Z', ZONE)).toBe('2030-01-08');
+        expect(dayIn('2030-01-09T02:00:00Z', ZONE)).toBe('2030-01-08');
+    });
+
+    it('forma de la semana: terminados del más reciente al más viejo, sin pospuestos', () => {
+        expect(formFromSchedule(week, AAA, ZONE)).toEqual([
+            { gamePk: 990002, day: '2030-01-09', phase: null, opponentId: CCC, isHome: true, isWin: false, runs: 2, runsAllowed: 7 },
+            { gamePk: 990001, day: '2030-01-08', phase: null, opponentId: BBB, isHome: false, isWin: true, runs: 3, runsAllowed: 1 }
+        ]);
+        expect(formFromSchedule(week, 99999, ZONE)).toEqual([]);
+    });
+
+    it('próximos de la semana: por hora, sin cancelados, con la forma del calendario PRO', () => {
+        const next = upcomingFromSchedule(week, AAA, NOW, ZONE);
+        expect(next.map((item) => item.gamePk)).toEqual([990005, 990004, 990007]);
+        expect(next[0]).toMatchObject({ day: '2030-01-10', state: 'preview', startTimeTBD: true, phase: null, away: { id: AAA, score: null, isWinner: null } });
+        expect(next[1]).toMatchObject({ reason: 'Rain', doubleHeader: 'S', gameNumber: 2, dayNight: 'night', seriesGameNumber: null, ifNecessary: false });
+        expect(upcomingFromSchedule(week, AAA, NOW, ZONE, 1).map((item) => item.gamePk)).toEqual([990005]);
+    });
+
+    it('un juego del Lite como fila del calendario: ganador solo en terminados y estado de los que no se juegan', () => {
+        expect(toCalendarGame(week[0], ZONE)).toMatchObject({ state: 'final', away: { id: AAA, score: 3, isWinner: true }, home: { id: BBB, score: 1, isWinner: false } });
+        expect(toCalendarGame(week[2], ZONE).state).toBe('postponed');
+        expect(toCalendarGame(week[5], ZONE).state).toBe('cancelled');
+        expect(toCalendarGame(week[6], ZONE)).toMatchObject({ reason: null, doubleHeader: null, gameNumber: null, gamesInSeries: null, dayNight: null, home: { isWinner: null } });
+    });
+
+    it('errores que no se arreglan releyendo', () => {
+        expect(isPermanent(new ApiError('HTTP 404', 'not_found', 404))).toBe(true);
+        expect(isPermanent(new ApiError('HTTP 400', 'bad_request', 400))).toBe(true);
+        expect(isPermanent(new ApiError('HTTP 503', 'accounts_disabled', 503))).toBe(true);
+        expect(isPermanent(new ApiError('HTTP 503', 'unavailable', 503))).toBe(false);
+        expect(isPermanent(new ApiError('timeout', 'timeout'))).toBe(false);
+        expect(isPermanent(new Error('x'))).toBe(false);
+        expect(isPermanent(null)).toBe(false);
     });
 });

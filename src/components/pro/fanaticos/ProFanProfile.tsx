@@ -17,6 +17,11 @@ import { FanAvatar } from '../../fantasy/FanProfile';
 import { PlayerCard } from '../fantasy/TeamGrid';
 import { Num, PartChips, animateNode, fmtPts, fmtSignedPts, ordinal } from '../fantasy/bits';
 import { shortDayName } from '../fantasy/TablePro';
+import { FanSeasonStats } from '../fantasy/SeasonSheet';
+import type { KpiKey } from '../../fantasy/SeasonView';
+
+/** En el perfil, los números de la temporada que la cabecera no dice (como el Lite y la app) */
+const PROFILE_KPIS: KpiKey[] = ['avg', 'streak', 'longest'];
 
 interface ProFanProfileProps {
     userId: string;
@@ -131,6 +136,8 @@ export const ProFanProfile: React.FC<ProFanProfileProps> = ({ userId, league, on
                             today={today}
                             todayDay={todayQuery.data}
                         />
+                        {/* Su temporada entera (v3): capitán, pronósticos, los que más usó y los logros */}
+                        <FanSeasonStats userId={userId} league={league} own={own} profile={profile} kpis={PROFILE_KPIS} titled />
                         <TodayTeam league={league} userId={userId} own={own} detail={detail.data} detailPending={detail.isPending} todayDay={todayQuery.data} today={today} />
                         {!own && me && (
                             <section ref={compareRef} className="scroll-mt-4">

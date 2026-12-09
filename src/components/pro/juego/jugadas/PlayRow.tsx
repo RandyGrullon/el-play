@@ -8,6 +8,7 @@ import { PlayerPhoto } from '../../../ui/PlayerPhoto';
 import { Enter } from '../../kit';
 import { Collapse, EventBadge, OutDots, PitchPill, PressureChip, ScorePill, WpaPill, toneOf } from './parts';
 import { detailJoiner, detailText, playLine } from './texts';
+import { ReplayButton, useReplayPress } from '../../../gamecast/replay';
 
 type Game = Pick<GameDetail, 'away' | 'home' | 'state' | 'box'>;
 
@@ -128,7 +129,8 @@ export const useBattedText = () => {
 };
 
 // Jugada de la cronología: corta (chip + nombre + detalle + cambio de probabilidad) o grande (las anotadoras y las
-// clave: la narración completa, el batazo, los outs y el marcador). Al tocarla se abre con los pitcheos.
+// clave: la narración completa, el batazo, los outs y el marcador). Al tocarla se abre con los pitcheos. Las que tienen
+// animación se pueden repetir: el ▶ de la derecha o tocar la fila (que además la abre).
 export const PlayRow: React.FC<PlayRowProps> = ({ item, game, names, open, onToggle, index, anchorId, big = false }) => {
     const { t, i18n } = useTranslation();
     const battedText = useBattedText();
@@ -136,31 +138,35 @@ export const PlayRow: React.FC<PlayRowProps> = ({ item, game, names, open, onTog
     const team = atBat.top ? game.away : game.home;
     const panelId = anchorId ? `${anchorId}-panel` : undefined;
     const large = big || item.scoring || item.key || item.pressure !== null;
+    const { can: canReplay, press } = useReplayPress(atBat.i, onToggle);
 
     if (!large) {
         const detail = playDetail(item);
         const text = detailText(t, detail, item, names);
         return (
             <Enter index={index} id={anchorId} className="flex scroll-mt-20 flex-col">
-                <button
-                    type="button"
-                    onClick={onToggle}
-                    aria-expanded={open}
-                    aria-controls={open ? panelId : undefined}
-                    className="flex min-h-[46px] min-w-[88%] max-w-full items-center gap-1.5 self-start rounded-[24px] bg-surface py-2 pl-3 pr-2.5 text-left shadow-card ring-1 ring-inset ring-line/[0.06]"
-                >
-                    <EventBadge atBat={atBat} inProgress={!atBat.complete} />
-                    <span className="min-w-0 flex-1 text-[13px] leading-[18px]">
-                        {names.label(atBat.batter.id, atBat.batter.name)}
-                        {text && (
-                            <span className="text-muted">
-                                {detailJoiner(detail)}
-                                {text}
-                            </span>
-                        )}
-                    </span>
-                    <WpaPill swing={item.swing} game={game} />
-                </button>
+                <div className="flex min-h-[46px] min-w-[88%] max-w-full items-center self-start rounded-[24px] bg-surface shadow-card ring-1 ring-inset ring-line/[0.06]">
+                    <button
+                        type="button"
+                        onClick={press}
+                        aria-expanded={open}
+                        aria-controls={open ? panelId : undefined}
+                        className={`flex min-w-0 flex-1 items-center gap-1.5 self-stretch rounded-[24px] py-2 pl-3 text-left ${canReplay ? 'pr-1.5' : 'pr-2.5'}`}
+                    >
+                        <EventBadge atBat={atBat} inProgress={!atBat.complete} />
+                        <span className="min-w-0 flex-1 text-[13px] leading-[18px]">
+                            {names.label(atBat.batter.id, atBat.batter.name)}
+                            {text && (
+                                <span className="text-muted">
+                                    {detailJoiner(detail)}
+                                    {text}
+                                </span>
+                            )}
+                        </span>
+                        <WpaPill swing={item.swing} game={game} />
+                    </button>
+                    <ReplayButton atBatIndex={atBat.i} size={32} className="mr-[7px]" />
+                </div>
                 <Collapse open={open} id={panelId}>
                     <PlayPanel item={item} names={names} showDesc />
                 </Collapse>
@@ -171,28 +177,30 @@ export const PlayRow: React.FC<PlayRowProps> = ({ item, game, names, open, onTog
     const batted = battedText(item);
     return (
         <Enter index={index} id={anchorId} className="flex scroll-mt-20 flex-col">
-            <button
-                type="button"
-                onClick={onToggle}
-                aria-expanded={open}
-                aria-controls={open ? panelId : undefined}
-                className="flex w-[94%] max-w-full flex-col gap-2 self-start rounded-[24px] bg-surface px-3.5 py-3 text-left ring-1 ring-inset ring-line/[0.06]"
-                style={{ boxShadow: `inset 3px 0 0 ${team.color}, 0 1px 3px rgb(20 21 26 / 0.08)` }}
-            >
-                <span className="flex w-full flex-wrap items-center gap-1.5">
-                    <EventBadge atBat={atBat} inProgress={!atBat.complete} />
-                    {item.pressure !== null && <PressureChip li={item.pressure} />}
-                    <span className="flex-1" />
-                    <WpaPill swing={item.swing} game={game} strong={item.scoring || item.key} />
-                </span>
-                <span className="text-[14.5px] font-medium leading-5">{atBat.complete ? narrate(atBat.desc, i18n.language) : t('pro.jugadas.atBatNow', { batter: atBat.batter.name, pitcher: atBat.pitcher.name })}</span>
-                <span className="flex min-h-[22px] w-full items-center gap-2 text-[11.5px] text-muted">
-                    <PlayerPhoto personId={atBat.batter.id} name={atBat.batter.name} size={22} team={team} />
-                    <span className="min-w-0 flex-1 truncate">{batted ?? scorebookWords(t, item)}</span>
-                    {atBat.outs !== null && <OutDots outs={atBat.outs} />}
-                    {atBat.scoring && <ScorePill atBat={atBat} game={game} />}
-                </span>
-            </button>
+            <div className="flex w-[94%] max-w-full items-center self-start rounded-[24px] bg-surface ring-1 ring-inset ring-line/[0.06]" style={{ boxShadow: `inset 3px 0 0 ${team.color}, 0 1px 3px rgb(20 21 26 / 0.08)` }}>
+                <button
+                    type="button"
+                    onClick={press}
+                    aria-expanded={open}
+                    aria-controls={open ? panelId : undefined}
+                    className={`flex min-w-0 flex-1 flex-col gap-2 self-stretch rounded-[24px] py-3 pl-3.5 text-left ${canReplay ? 'pr-2' : 'pr-3.5'}`}
+                >
+                    <span className="flex w-full flex-wrap items-center gap-1.5">
+                        <EventBadge atBat={atBat} inProgress={!atBat.complete} />
+                        {item.pressure !== null && <PressureChip li={item.pressure} />}
+                        <span className="flex-1" />
+                        <WpaPill swing={item.swing} game={game} strong={item.scoring || item.key} />
+                    </span>
+                    <span className="text-[14.5px] font-medium leading-5">{atBat.complete ? narrate(atBat.desc, i18n.language) : t('pro.jugadas.atBatNow', { batter: atBat.batter.name, pitcher: atBat.pitcher.name })}</span>
+                    <span className="flex min-h-[22px] w-full items-center gap-2 text-[11.5px] text-muted">
+                        <PlayerPhoto personId={atBat.batter.id} name={atBat.batter.name} size={22} team={team} />
+                        <span className="min-w-0 flex-1 truncate">{batted ?? scorebookWords(t, item)}</span>
+                        {atBat.outs !== null && <OutDots outs={atBat.outs} />}
+                        {atBat.scoring && <ScorePill atBat={atBat} game={game} />}
+                    </span>
+                </button>
+                <ReplayButton atBatIndex={atBat.i} size={34} className="mr-2.5" />
+            </div>
             <Collapse open={open} id={panelId}>
                 <PlayPanel item={item} names={names} showDesc={false} />
             </Collapse>
@@ -220,29 +228,34 @@ export const ScorebookRow: React.FC<{ item: PlayItem; names: NameBook; open: boo
     const code = scorebook(atBat, item.pro);
     const ball = battedBall(atBat);
     const panelId = anchorId ? `${anchorId}-panel` : undefined;
+    // Las jugadas con animación se pueden repetir: el ▶ de la derecha o tocar la fila (que además la abre)
+    const { press } = useReplayPress(atBat.i, onToggle);
     return (
         <div id={anchorId}>
-            <button
-                type="button"
-                onClick={onToggle}
-                aria-expanded={open}
-                aria-controls={open ? panelId : undefined}
-                className="grid min-h-[44px] w-full grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 text-left"
-            >
-                <span className={`font-condensed text-base font-extrabold tabular-nums ${CODE_TONE[toneOf(atBat)]}`}>{code ?? '·'}</span>
-                <span className="min-w-0 text-[13px] leading-[18px]">
-                    <b className="font-semibold">{names.full(atBat.batter.id, atBat.batter.name)}</b>
-                    {text && (
-                        <span className="text-muted">
-                            {detailJoiner(detail)}
-                            {text}
-                        </span>
-                    )}
-                </span>
-                <span className="whitespace-nowrap text-right font-condensed text-[13px] font-bold tabular-nums text-muted">
-                    {ball?.ev != null ? t('pro.jugadas.batted.ev', { value: ball.ev.toFixed(1) }) : t('pro.jugadas.batted.pitches', { count: atBat.pitches.length })}
-                </span>
-            </button>
+            <div className="flex items-center gap-1.5">
+                <button
+                    type="button"
+                    onClick={press}
+                    aria-expanded={open}
+                    aria-controls={open ? panelId : undefined}
+                    className="grid min-h-[44px] min-w-0 flex-1 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-2 text-left"
+                >
+                    <span className={`font-condensed text-base font-extrabold tabular-nums ${CODE_TONE[toneOf(atBat)]}`}>{code ?? '·'}</span>
+                    <span className="min-w-0 text-[13px] leading-[18px]">
+                        <b className="font-semibold">{names.full(atBat.batter.id, atBat.batter.name)}</b>
+                        {text && (
+                            <span className="text-muted">
+                                {detailJoiner(detail)}
+                                {text}
+                            </span>
+                        )}
+                    </span>
+                    <span className="whitespace-nowrap text-right font-condensed text-[13px] font-bold tabular-nums text-muted">
+                        {ball?.ev != null ? t('pro.jugadas.batted.ev', { value: ball.ev.toFixed(1) }) : t('pro.jugadas.batted.pitches', { count: atBat.pitches.length })}
+                    </span>
+                </button>
+                <ReplayButton atBatIndex={atBat.i} size={32} />
+            </div>
             <Collapse open={open} id={panelId}>
                 <PlayPanel item={item} names={names} showDesc />
             </Collapse>

@@ -251,7 +251,23 @@
       "trend": "{{type}}: velocidad por pitcheo",
       "delta": "{{value}} mph vs su {{inning}}.ª entrada",
       "trendAria": "{{type}} de {{name}}, velocidad pitcheo a pitcheo: de {{first}} a {{last}} mph",
-      "byNumber": "número de pitcheo del lanzador"
+      "byNumber": "número de pitcheo del lanzador",
+      "innings": "{{from}} a {{to}}",
+      "oneInning": "Solo 1 entrada: sin comparación",
+      "nowChip": "Lanzando",
+      "collapse": "Cerrar el detalle de {{name}}",
+      "expand": "Abre el detalle con la velocidad y el movimiento",
+      "entered": "entró en la {{inning}}",
+      "strikesPct": "{{count}} strikes · {{pct}}",
+      "strikesShort": "{{count}} S",
+      "mixTitle": "Mezcla de pitcheos",
+      "max": "máx {{value}}",
+      "trendTitle": "Velocidad de la recta",
+      "firstAvg": "promedio de la {{inning}} entrada",
+      "moveNone": "Los datos de rastreo aún no llegan. La nube por tipo aparece cuando lleguen los quiebres de cada pitcheo.",
+      "range": "{{type}} {{min}}–{{max}} mph",
+      "teamTotal_one": "{{count}} lanzador · {{pitches}} pitcheos",
+      "teamTotal_other": "{{count}} lanzadores · {{pitches}} pitcheos"
     },
     "contact": {
       "none": "Todavía no hay bolas en juego.",
@@ -280,7 +296,22 @@
       "sprayAria_other": "Mapa de batazos con {{count}} bolas en juego, de frío a caliente según la velocidad de salida",
       "park": "Jardín a escala de {{venue}} (medidas oficiales, en pies). Color: velocidad de salida.",
       "genericPark": "No hay medidas oficiales de este parque: jardín genérico. Color: velocidad de salida.",
-      "hardest": "Los 5 batazos más duros"
+      "hardest": "Los 5 batazos más duros",
+      "balls_one": "{{count}} batazo",
+      "balls_other": "{{count}} batazos",
+      "legendHit": "hit",
+      "legendOut": "out",
+      "teamColors": "Color de cada equipo: {{away}} y {{home}}",
+      "inBarrel_zero": "Ninguno en la franja barrel",
+      "inBarrel_one": "{{count}} en la franja barrel",
+      "inBarrel_other": "{{count}} en la franja barrel",
+      "byBatter": "Por bateador",
+      "byBatterAside": "mph promedio · raya = máxima",
+      "byBatterAria_one": "{{name}}: {{avg}} mph de promedio y {{max}} de máxima en {{count}} batazo con rastreo",
+      "byBatterAria_other": "{{name}}: {{avg}} mph de promedio y {{max}} de máxima en {{count}} batazos con rastreo",
+      "byBatterNote": "El número junto al nombre: batazos con rastreo.",
+      "untracked_one": "Los datos de rastreo aún no llegan para {{count}} batazo: sale en el mapa, en gris, sin velocidad.",
+      "untracked_other": "Los datos de rastreo aún no llegan para {{count}} batazos: salen en el mapa, en gris, sin velocidad."
     },
     "field": {
       "loading": "Los datos del terreno aún no llegan.",
@@ -313,7 +344,15 @@
       "opsAb_one": "OPS · {{count}} VB",
       "opsAb_other": "OPS · {{count}} VB",
       "noBench": "No figura nadie en la banca.",
-      "note": "Temporada de LIDOM con lo de hoy. El bullpen es la lista oficial: los que ya lanzaron salen en gris."
+      "note": "Temporada de LIDOM con lo de hoy. El bullpen es la lista oficial: los que ya lanzaron salen en gris.",
+      "defense": "Defensa",
+      "onField": "en el terreno",
+      "defenseNote": "{{team}} a la defensiva · {{half}}.",
+      "atBatNow": "{{team}} está al bate: su defensa sale cuando vuelva al terreno.",
+      "bullpenAside": "EFE e IP de la temporada",
+      "benchAside": "OPS de la temporada",
+      "usedToday": "Usados hoy · {{count}}",
+      "onMound": "en el montículo"
     }
   },
   "en": {
@@ -568,7 +607,23 @@
       "trend": "{{type}}: velocity by pitch",
       "delta": "{{value}} mph vs his inning {{inning}}",
       "trendAria": "{{type}} velocity for {{name}} pitch by pitch: from {{first}} to {{last}} mph",
-      "byNumber": "pitch number for this pitcher"
+      "byNumber": "pitch number for this pitcher",
+      "innings": "{{from}} to {{to}}",
+      "oneInning": "Only 1 inning: no comparison",
+      "nowChip": "Pitching",
+      "collapse": "Close {{name}}'s details",
+      "expand": "Opens the details with velocity and movement",
+      "entered": "entered in the {{inning}}",
+      "strikesPct": "{{count}} strikes · {{pct}}",
+      "strikesShort": "{{count}} str",
+      "mixTitle": "Pitch mix",
+      "max": "max {{value}}",
+      "trendTitle": "Fastball velocity",
+      "firstAvg": "{{inning}} inning average",
+      "moveNone": "Tracking data hasn't arrived yet. The cloud by pitch type shows up when each pitch's break arrives.",
+      "range": "{{type}} {{min}}–{{max}} mph",
+      "teamTotal_one": "{{count}} pitcher · {{pitches}} pitches",
+      "teamTotal_other": "{{count}} pitchers · {{pitches}} pitches"
     },
     "contact": {
       "none": "No balls in play yet.",
@@ -597,7 +652,22 @@
       "sprayAria_other": "Spray chart with {{count}} balls in play, cold to hot by exit velocity",
       "park": "Outfield to scale for {{venue}} (official dimensions, feet). Color: exit velocity.",
       "genericPark": "No official dimensions for this park: generic outfield. Color: exit velocity.",
-      "hardest": "5 hardest-hit balls"
+      "hardest": "5 hardest-hit balls",
+      "balls_one": "{{count}} batted ball",
+      "balls_other": "{{count}} batted balls",
+      "legendHit": "hit",
+      "legendOut": "out",
+      "teamColors": "Each team's color: {{away}} and {{home}}",
+      "inBarrel_zero": "None in the barrel zone",
+      "inBarrel_one": "{{count}} in the barrel zone",
+      "inBarrel_other": "{{count}} in the barrel zone",
+      "byBatter": "By batter",
+      "byBatterAside": "avg mph · tick = max",
+      "byBatterAria_one": "{{name}}: {{avg}} mph average and {{max}} max on {{count}} tracked batted ball",
+      "byBatterAria_other": "{{name}}: {{avg}} mph average and {{max}} max on {{count}} tracked batted balls",
+      "byBatterNote": "The number next to the name: tracked batted balls.",
+      "untracked_one": "Tracking data hasn't arrived for {{count}} batted ball: it shows on the map in gray, without speed.",
+      "untracked_other": "Tracking data hasn't arrived for {{count}} batted balls: they show on the map in gray, without speed."
     },
     "field": {
       "loading": "Field data has not arrived yet.",
@@ -630,7 +700,15 @@
       "opsAb_one": "OPS · {{count}} AB",
       "opsAb_other": "OPS · {{count}} AB",
       "noBench": "Nobody is listed on the bench.",
-      "note": "LIDOM season including today. The bullpen is the official list: those who already pitched are grayed out."
+      "note": "LIDOM season including today. The bullpen is the official list: those who already pitched are grayed out.",
+      "defense": "Defense",
+      "onField": "on the field",
+      "defenseNote": "{{team}} on defense · {{half}}.",
+      "atBatNow": "{{team}} is batting: their defense shows when they take the field again.",
+      "bullpenAside": "Season ERA and IP",
+      "benchAside": "Season OPS",
+      "usedToday": "Used today · {{count}}",
+      "onMound": "on the mound"
     }
   }
 }

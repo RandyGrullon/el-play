@@ -5,6 +5,7 @@
 // Sin esa columna (o sin red) todo funciona igual que antes, solo en este teléfono.
 import { useEffect, useSyncExternalStore } from 'react';
 import { AccountError, accountEnabled, rest, useSession, type Session } from './account';
+import { loadProTexts, proTextsReady, subscribeProTexts } from '../i18n';
 
 export type UiMode = 'lite' | 'pro';
 
@@ -76,7 +77,30 @@ export const useUiMode = (): UiMode => {
     return useSyncExternalStore(subscribe, () => (userId ? read(userId) : 'lite'), () => 'lite');
 };
 
-export const useIsPro = () => useUiMode() === 'pro';
+// Si alguna cuenta de este teléfono tenía el PRO, sus textos se piden ya al abrir (llegan casi junto con la app)
+try {
+    for (let index = 0; index < localStorage.length; index++) {
+        const key = localStorage.key(index);
+        if (key?.startsWith(`${KEY}:`) && localStorage.getItem(key) === 'pro') {
+            void loadProTexts().catch(() => undefined);
+            break;
+        }
+    }
+} catch {
+    /* sin almacenamiento */
+}
+
+const useProTextsReady = () => useSyncExternalStore(subscribeProTexts, proTextsReady, () => false);
+
+/** PRO encendido y con sus textos ya bajados (mientras llegan se ve el Lite, que no los necesita) */
+export const useIsPro = () => {
+    const mode = useUiMode();
+    const ready = useProTextsReady();
+    useEffect(() => {
+        if (mode === 'pro') void loadProTexts().catch(() => undefined);
+    }, [mode]);
+    return mode === 'pro' && ready;
+};
 
 // ---------------------------------------------------------------- el modo en la cuenta (web y teléfono)
 

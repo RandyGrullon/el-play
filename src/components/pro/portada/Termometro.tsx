@@ -5,9 +5,9 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { Filter, X } from 'lucide-react';
 import type { StandingRow } from '../../../types';
-import type { SeasonCalendar } from '../../../types/pro-liga';
+import type { CalendarGame, FormGame } from '../../../types/pro-liga';
 import { formatTime } from '../../../lib/format';
-import { lastGames, runDiffOf, upcomingGames, winFraction } from '../../../lib/pro/portada';
+import { dayIn, runDiffOf, winFraction } from '../../../lib/pro/portada';
 import { teamDisplayName } from '../../../lib/teams';
 import { TeamLogo } from '../../ui/TeamLogo';
 import { Enter, MOTION_MS, ModuleHeader, motionStyle, useInView, useMotion } from '../kit';
@@ -15,16 +15,32 @@ import { MUTED_STRONG, StreakChip, diffTone, ordinal, signed, streakText, toneTe
 
 type Row = StandingRow & { pro?: { runDiff: number | null } };
 
+/** Equipo del calendario (logo y sigla de los rivales) */
+export interface ThermoTeam {
+    id: number;
+    abbrev: string;
+    logo: string;
+    color: string;
+}
+
+/** Últimos y próximos de un equipo; `complete` es false si salen del calendario del Lite (solo la semana que se ve) */
+export interface ThermoForm {
+    last: FormGame[];
+    next: CalendarGame[];
+    complete: boolean;
+}
+
 interface TermometroProps {
     rows: Row[];
     /** Equipos que juegan en vivo ahora */
     live: Set<number>;
     selected: number | null;
     onSelect: (teamId: number | null) => void;
-    calendar?: SeasonCalendar;
+    /** Últimos y próximos del equipo elegido (del calendario PRO o, si no hay, del calendario del Lite) */
+    formOf: (teamId: number) => ThermoForm | null;
+    teamOf: (teamId: number) => ThermoTeam | undefined;
     today: string;
     timeZone: string;
-    now: number;
 }
 
 const Ring: React.FC<{ row: Row; live: boolean; index: number; seen: boolean }> = ({ row, live, index, seen }) => {
@@ -59,7 +75,7 @@ const Ring: React.FC<{ row: Row; live: boolean; index: number; seen: boolean }> 
     );
 };
 
-export const Termometro: React.FC<TermometroProps> = ({ rows, live, selected, onSelect, calendar, today, timeZone, now }) => {
+export const Termometro: React.FC<TermometroProps> = ({ rows, live, selected, onSelect, formOf, teamOf, today, timeZone }) => {
     const { t, i18n } = useTranslation();
     const [ref, seen] = useInView<HTMLDivElement>();
     const lang = i18n.language;
@@ -112,21 +128,25 @@ export const Termometro: React.FC<TermometroProps> = ({ rows, live, selected, on
                     );
                 })}
             </div>
-            {chosen && (
-                <TeamPanel key={chosen.team.id} row={chosen} calendar={calendar} today={today} timeZone={timeZone} now={now} onClose={() => onSelect(null)} />
-            )}
+            {chosen && <TeamPanel key={chosen.team.id} row={chosen} form={formOf(chosen.team.id)} teamOf={teamOf} today={today} timeZone={timeZone} onClose={() => onSelect(null)} />}
         </section>
     );
 };
 
-const TeamPanel: React.FC<{ row: Row; calendar?: SeasonCalendar; today: string; timeZone: string; now: number; onClose: () => void }> = ({ row, calendar, today, timeZone, now, onClose }) => {
+const TeamPanel: React.FC<{ row: Row; form: ThermoForm | null; teamOf: (teamId: number) => ThermoTeam | undefined; today: string; timeZone: string; onClose: () => void }> = ({
+    row,
+    form,
+    teamOf,
+    today,
+    timeZone,
+    onClose
+}) => {
     const { t, i18n } = useTranslation();
     const lang = i18n.language;
     const name = teamDisplayName(row.team, lang);
     const diff = runDiffOf(row);
-    const last = lastGames(calendar, row.team.id, 5);
-    const next = upcomingGames(calendar, row.team.id, now, 3);
-    const teamOf = (id: number) => calendar?.teams[id];
+    const last = form?.last ?? [];
+    const next = form?.next ?? [];
     const latest = last[0];
     const streak = streakText(row.streak, t);
     const summary = [ordinal(row.rank, lang), `${row.wins}-${row.losses}`, streak ? t('pro.portada.thermo.streak', { code: streak }) : null, diff !== null ? t('pro.portada.thermo.runs', { diff: signed(diff) }) : null]
@@ -146,7 +166,7 @@ const TeamPanel: React.FC<{ row: Row; calendar?: SeasonCalendar; today: string; 
                     <X className="h-[18px] w-[18px]" aria-hidden="true" />
                 </button>
             </div>
-            {calendar && (
+            {form && (
                 <div className="flex flex-col gap-2">
                     <p className="text-[11px] font-extrabold uppercase tracking-[1.4px] text-muted">{t('pro.portada.thermo.last5')}</p>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -167,14 +187,14 @@ const TeamPanel: React.FC<{ row: Row; calendar?: SeasonCalendar; today: string; 
                         {latest && (
                             <span className="ml-1.5 text-xs font-semibold text-muted">
                                 {`${latest.isWin ? t('pro.portada.streak.win') : t('pro.portada.streak.loss')} ${latest.runs}-${latest.runsAllowed} ${t(latest.isHome ? 'pro.portada.vs' : 'pro.portada.at', { team: teamOf(latest.opponentId)?.abbrev ?? '' })}`}
-                                {last.length < 5 && ` · ${t('pro.portada.thermo.played', { count: last.length })}`}
+                                {last.length < 5 && form.complete && ` · ${t('pro.portada.thermo.played', { count: last.length })}`}
                             </span>
                         )}
                         {!latest && <span className="text-xs font-semibold text-muted">{t('pro.portada.thermo.noGames')}</span>}
                     </div>
                 </div>
             )}
-            {calendar && (
+            {form && (
                 <div className="flex flex-col gap-2">
                     <p className="text-[11px] font-extrabold uppercase tracking-[1.4px] text-muted">{t('pro.portada.thermo.next3')}</p>
                     {next.length ? (
@@ -182,7 +202,7 @@ const TeamPanel: React.FC<{ row: Row; calendar?: SeasonCalendar; today: string; 
                             {next.map((game) => {
                                 const home = game.home.id === row.team.id;
                                 const rival = teamOf(home ? game.away.id : game.home.id);
-                                const day = new Date(game.date).toLocaleDateString('en-CA', { timeZone });
+                                const day = dayIn(game.date, timeZone);
                                 return (
                                     <li key={game.gamePk} className="flex min-w-0 flex-col items-center gap-1 rounded-2xl bg-raised px-1.5 py-2.5">
                                         <span className="text-[11px] font-extrabold uppercase tracking-[0.6px] text-accent-ink">{day === today ? t('games.today') : weekdayShort(day, lang)}</span>
@@ -200,6 +220,8 @@ const TeamPanel: React.FC<{ row: Row; calendar?: SeasonCalendar; today: string; 
                     )}
                 </div>
             )}
+            {/* Datos parciales: sin el calendario PRO, la forma y los próximos salen de la semana del Lite */}
+            {form && !form.complete && <p className="text-xs font-semibold text-muted">{t('pro.portada.thermo.partial')}</p>}
             <p className="flex items-center gap-1.5 text-xs font-semibold text-muted">
                 <Filter className="h-3.5 w-3.5" aria-hidden="true" />
                 {t('pro.portada.thermo.filtered', { team: row.team.abbrev })}

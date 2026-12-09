@@ -5,6 +5,8 @@ import type { GamePro } from '../../../../lib/pro/juego';
 import { useGamePro } from '../../../../lib/pro/juego';
 import { buildHalves, nameBook } from '../../../../lib/pro/jugadas';
 import { TeamLogo } from '../../../ui/TeamLogo';
+import { BatIcon } from '../../../ui/BatIcon';
+import { currentBatter } from '../../../game/BoxScore';
 import { GlossaryButton, ModuleHeader, ProNote, ProSegmented, segmentedPanelProps, type GlossaryEntry } from '../../kit';
 import { Linescore } from './Linescore';
 import { BattingCard } from './BattingCard';
@@ -45,6 +47,9 @@ export const ProBox: React.FC<ProBoxProps> = ({ game, pro, place }) => {
         formula: t(`pro.box.glossary.${key}.formula`, { defaultValue: '' }) || undefined,
         lowerIsBetter: LOWER_BETTER.has(key) || undefined
     }));
+    // En vivo, la pestaña del equipo que batea (o del que abre tras la pausa) lleva el bate
+    const atBat = currentBatter(game);
+    const atBatLabel = atBat ? t(atBat.leadsOff ? 'box.leadsOff' : 'box.atBat') : '';
 
     return (
         <div className="min-w-0 space-y-4">
@@ -67,13 +72,14 @@ export const ProBox: React.FC<ProBoxProps> = ({ game, pro, place }) => {
                     className="min-w-[10.5rem] flex-1"
                     options={(['away', 'home'] as const).map((key) => ({
                         value: key,
-                        ariaLabel: game[key].name,
+                        ariaLabel: atBat?.side === key ? `${game[key].name}, ${atBatLabel}` : game[key].name,
                         label: (
                             <span className="inline-flex items-center gap-1.5">
                                 <span className="inline-flex shrink-0 items-center justify-center rounded-full bg-white p-0.5">
                                     <TeamLogo team={game[key]} size={16} />
                                 </span>
                                 {game[key].abbrev}
+                                {atBat?.side === key && <BatIcon className="h-3.5 w-3.5 shrink-0" />}
                             </span>
                         )
                     }))}

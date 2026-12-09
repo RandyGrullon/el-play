@@ -11,6 +11,9 @@ import { tintOf } from '../StatsTable';
 import { PercentileLegend } from './PercentileLegend';
 
 const POSITIONS = ['C', '1B', '2B', '3B', 'SS', 'LF', 'CF', 'RF'];
+// Los 10 primeros y, de ahí, de 20 en 20 más («Ver 20 más (de 64)»)
+const PAGE = 10;
+const MORE = 20;
 
 interface FieldingPanelProps {
     league: LeagueId;
@@ -45,7 +48,7 @@ export const FieldingPanel: React.FC<FieldingPanelProps> = ({ league, season, ph
     const { t } = useTranslation();
     const [pos, setPos] = useState<string | null>(null);
     const [sort, setSort] = useState<ProSort | null>(null);
-    const [all, setAll] = useState(false);
+    const [limit, setLimit] = useState(PAGE);
     const query = useProFielding(league, season, phase);
     const data = query.data;
     const teamGames = useMemo(() => baseGames || Math.max(0, ...(data?.rows ?? []).map((row) => row.g)), [baseGames, data]);
@@ -108,11 +111,16 @@ export const FieldingPanel: React.FC<FieldingPanelProps> = ({ league, season, ph
         )
     ];
 
-    // Orden controlado: se ordena todo el grupo y se muestran los 10 primeros (o todos)
+    // Orden controlado: se ordena todo el grupo y se muestran los 10 primeros (y de 20 en 20 más)
     const activeSort: ProSort = sort ?? (pos ? { id: 'fpct', dir: 'desc' } : { id: 'inn', dir: 'desc' });
     const sortColumn = columns.find((column) => column.id === activeSort.id) ?? columns[2];
     const sorted = sortColumn.sortValue ? sortRows(rows, sortColumn.sortValue, activeSort.dir) : rows;
-    const shown = all ? sorted : sorted.slice(0, 10);
+    const shown = sorted.slice(0, limit);
+    const choosePos = (next: string | null) => {
+        setPos(next);
+        setSort(null);
+        setLimit(PAGE);
+    };
 
     if (query.isPending) return <Skeleton className="h-96 rounded-card" />;
     if (query.isError && !data) return <ErrorState error={query.error as Error} onRetry={() => query.refetch()} />;
@@ -120,25 +128,11 @@ export const FieldingPanel: React.FC<FieldingPanelProps> = ({ league, season, ph
     return (
         <div className="space-y-3">
             <ChipRow label={t('pro.estadisticas.fielding.posFilter')}>
-                <ChipButton
-                    active={pos === null}
-                    onClick={() => {
-                        setPos(null);
-                        setSort(null);
-                    }}
-                >
+                <ChipButton active={pos === null} onClick={() => choosePos(null)}>
                     {t('pro.estadisticas.fielding.allPositions')}
                 </ChipButton>
                 {POSITIONS.map((item) => (
-                    <ChipButton
-                        key={item}
-                        active={pos === item}
-                        onClick={() => {
-                            setPos(pos === item ? null : item);
-                            setSort(null);
-                        }}
-                        ariaLabel={t(`pro.estadisticas.fielding.positions.${item}`)}
-                    >
+                    <ChipButton key={item} active={pos === item} onClick={() => choosePos(pos === item ? null : item)} ariaLabel={t(`pro.estadisticas.fielding.positions.${item}`)}>
                         {item}
                     </ChipButton>
                 ))}
@@ -152,7 +146,10 @@ export const FieldingPanel: React.FC<FieldingPanelProps> = ({ league, season, ph
                         rowKey={(row) => `${row.id}-${row.pos}`}
                         label={t('pro.estadisticas.fielding.caption', { pos: pos ? t(`pro.estadisticas.fielding.positions.${pos}`) : t('pro.estadisticas.fielding.allPositions') })}
                         sort={activeSort}
-                        onSortChange={setSort}
+                        onSortChange={(next) => {
+                            setSort(next);
+                            setLimit(PAGE);
+                        }}
                         rowTone={(row) => (search.length >= 2 && normalize(row.name).includes(search) ? 'accent' : null)}
                         onRowClick={onOpen}
                         rowLabel={(row) => t('statsPage.viewPlayer', { name: row.name })}
@@ -164,11 +161,15 @@ export const FieldingPanel: React.FC<FieldingPanelProps> = ({ league, season, ph
                 <div className="space-y-3 border-t border-line/[0.08] px-3 py-3">
                     <p className="text-[12px] leading-snug text-muted">{t('pro.estadisticas.fielding.note', { inn: Math.round(minFieldingOuts(teamGames) / 3) })}</p>
                     <PercentileLegend />
-                    {sorted.length > 10 && (
-                        <ProButton block onClick={() => setAll((now) => !now)} aria-expanded={all}>
-                            {all ? t('pro.estadisticas.table.less') : t('pro.estadisticas.fielding.all', { count: sorted.length })}
+                    {sorted.length > limit ? (
+                        <ProButton block onClick={() => setLimit((now) => now + MORE)}>
+                            {t('pro.estadisticas.fielding.more', { count: Math.min(MORE, sorted.length - limit), total: sorted.length })}
                         </ProButton>
-                    )}
+                    ) : sorted.length > PAGE ? (
+                        <ProButton block onClick={() => setLimit(PAGE)}>
+                            {t('pro.estadisticas.table.less')}
+                        </ProButton>
+                    ) : null}
                 </div>
             </div>
         </div>

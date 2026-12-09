@@ -10,7 +10,7 @@ import { inkOn } from '../gamecast/GameHero';
 import { inningBreak } from '../../lib/baseball';
 
 /** En vivo: el que está al bate, o en la pausa entre entradas el que abre la otra mitad */
-const currentBatter = (game: GameDetail): { id: number; side: 'away' | 'home'; leadsOff: boolean } | null => {
+export const currentBatter = (game: GameDetail): { id: number; side: 'away' | 'home'; leadsOff: boolean } | null => {
     if (game.state !== 'live') return null;
     const pause = inningBreak(game);
     if (pause) {

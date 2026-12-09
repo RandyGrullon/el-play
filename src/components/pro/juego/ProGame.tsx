@@ -3,11 +3,12 @@ import { useTranslation } from 'react-i18next';
 import { ArrowUp, CloudSun, Footprints, Gavel, MapPin, ShieldCheck, Trophy } from 'lucide-react';
 import type { GameDetail, TopPerformer } from '../../../types';
 import type { GamePro, WinProb } from '../../../lib/pro/juego';
-import { inningName } from '../../../lib/baseball';
+import { inningName, isNotPlayed } from '../../../lib/baseball';
 import { useGamePro, useWinProb } from '../../../lib/pro/juego';
 import { MOTION_EASE, MOTION_MS, motionStyle, useMotion } from '../../../lib/motion';
 import { BottomSheet } from '../../ui/BottomSheet';
-import { Bases } from '../../game/Bases';
+import { NoHitterBanner, StaleNotice } from '../../game/LiveExtras';
+import { FieldButton } from '../../field/FieldView';
 import { LiveProPanel } from '../LiveProPanel';
 import { Chip, ChipRow, Flash, ModuleHeader, Odometer, PlusOne, ProSegmented, UpdatedAgo, segmentedPanelProps, shortName, teamInk, toCelsius, useChanged, useNow } from '../kit';
 import { ProLive } from './vivo/ProLive';
@@ -152,7 +153,8 @@ const ProGameStrip: React.FC<{ game: GameDetail; pro?: GamePro; fetchedAt?: numb
 
 // Barra de mando: al bajar, la cabecera se va y esto queda fijo arriba (las dos franjas de color con el marcador
 // tipo odómetro y el «+1» al anotar, el mini diamante, la entrada, el conteo y los puntos de bolas, strikes y outs).
-// Repite lo que dice la cabecera, así que es solo visual (aria-hidden).
+// Repite lo que dice la cabecera, así que es solo visual (aria-hidden); solo el mini diamante se toca (abre el terreno)
+// y no entra con el tabulador (el diamante grande de la situación hace lo mismo).
 const ScoreSide: React.FC<{ team: GameDetail['away']; align: 'start' | 'end' }> = ({ team, align }) => {
     const scored = useChanged(team.runs);
     return (
@@ -188,7 +190,9 @@ const ProScoreBar: React.FC<{ game: GameDetail; visible: boolean; fetchedAt?: nu
                 <ScoreSide team={game.away} align="start" />
                 <ScoreSide team={game.home} align="end" />
                 <span className="flex min-w-0 flex-1 items-center justify-center gap-2 px-2">
-                    <Bases runners={between ? { first: null, second: null, third: null } : game.runners} size={30} color={batting.color} />
+                    <span className="flex shrink-0" style={{ pointerEvents: visible ? 'auto' : 'none' }}>
+                        <FieldButton gamePk={game.gamePk} runners={between ? { first: null, second: null, third: null } : game.runners} size={30} color={batting.color} focusable={false} />
+                    </span>
                     <span className="text-center leading-tight">
                         <span className="block whitespace-nowrap text-xs font-extrabold">{game.inning ? inningName(game.inning, i18n.language, true) : ''}</span>
                         <span className="block font-condensed text-base font-extrabold tabular-nums">{between ? '—' : `${game.count.balls}-${game.count.strikes}`}</span>
@@ -289,11 +293,13 @@ export const ProGame: React.FC<ProGameProps> = ({ game, onShare, onSharePerforme
     const { t } = useTranslation();
     const [sheet, setSheet] = useState<ProGameSheet>(null);
     const [playsView, setPlaysView] = useState<PlaysView>('plays');
-    const live = game.state === 'live';
+    // Pospuesto o cancelado: MLB lo da como «final», pero va con la previa (sin resumen ni marcador 0 - 0)
+    const phase: 'preview' | 'live' | 'final' = game.state === 'live' ? 'live' : game.state === 'final' && !isNotPlayed(game.detailedState) ? 'final' : 'preview';
+    const live = phase === 'live';
     const [topRef, passedTop] = usePassedTop(live);
     // Extras PRO del juego (una sola consulta para todas las secciones); undefined mientras llegan o si fallan
     const pro = useGamePro(game.gamePk ?? undefined).data;
-    const winProb = useWinProb(game.gamePk ?? undefined, game.currentAtBat, game.state !== 'preview').data;
+    const winProb = useWinProb(game.gamePk ?? undefined, game.currentAtBat, phase !== 'preview').data;
     const openPlays = () => {
         setPlaysView('plays');
         setSheet('plays');
@@ -307,10 +313,17 @@ export const ProGame: React.FC<ProGameProps> = ({ game, onShare, onSharePerforme
             {live && <ProScoreBar game={game} visible={passedTop} fetchedAt={fetchedAt} />}
 
             <div className="space-y-4 px-4 pt-4">
-                {game.state === 'preview' && <ProPreview game={game} pro={pro} onShare={onShare} />}
+                {/* Los avisos del Lite: datos que pueden estar viejos (solo en vivo) y juego sin hit (en vivo y al final) */}
+                {phase !== 'preview' && (
+                    <>
+                        <StaleNotice game={game} />
+                        <NoHitterBanner game={game} />
+                    </>
+                )}
+                {phase === 'preview' && <ProPreview game={game} pro={pro} onShare={onShare} />}
                 {live && <ProLive game={game} pro={pro} winProb={winProb} onOpenZone={() => setSheet('zone')} />}
-                {game.state === 'final' && <ProFinal game={game} pro={pro} winProb={winProb} onShare={onShare} onSharePerformer={onSharePerformer} onOpenPlays={openPlays} />}
-                {game.state !== 'preview' && <ProGameTabs game={game} pro={pro} winProb={winProb} tabs={TABS[live ? 'live' : 'final']} stickyTop={live ? 72 : 0} onOpenPlays={openPlays} />}
+                {phase === 'final' && <ProFinal game={game} pro={pro} winProb={winProb} onShare={onShare} onSharePerformer={onSharePerformer} onOpenPlays={openPlays} />}
+                {phase !== 'preview' && <ProGameTabs game={game} pro={pro} winProb={winProb} tabs={TABS[phase]} stickyTop={live ? 72 : 0} onOpenPlays={openPlays} />}
             </div>
 
             <BottomSheet open={sheet === 'zone'} onClose={() => setSheet(null)} title={t('pro.kit.game.zoneSheet')} tall>
