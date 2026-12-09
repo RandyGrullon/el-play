@@ -64,7 +64,7 @@
     "feet": "{{value}} pies",
     "feetUnit": "pies",
     "noTrackingPitch": "Falta la velocidad al plato, el giro y los quiebres de este pitcheo.",
-    "trackingNone": "En este juego MLB no manda rastreo (velocidad, tipo y quiebres): la zona usa dónde marcó el anotador.",
+    "trackingNone": "Este juego no tiene rastreo (velocidad, tipo y quiebres): la zona usa dónde marcó el anotador.",
     "trackingPartial": "El rastreo está llegando a medias: algunos pitcheos todavía no traen velocidad ni quiebres.",
     "plural": {
       "FF_one": "recta",
@@ -121,7 +121,7 @@
       "cold": "Frío",
       "hot": "Caliente",
       "loading": "Cargando las zonas de la temporada…",
-      "noSeason": "MLB todavía no tiene zonas de la temporada de {{name}}.",
+      "noSeason": "Todavía no hay zonas de la temporada de {{name}}.",
       "error": "No se pudieron traer las zonas de la temporada.",
       "retry": "Reintentar",
       "caption": {
@@ -130,7 +130,7 @@
         "whiff": "Abanicados por zona (abanicados / swings): {{name}} hoy. Vista del receptor.",
         "hits": "Hits por zona del pitcheo: {{name}} hoy. Vista del receptor."
       },
-      "captionSeason": "{{metric}} de {{name}} por zona en {{season}} (zonas calientes de MLB). Vista del receptor."
+      "captionSeason": "{{metric}} de {{name}} por zona en {{season}} (zonas calientes oficiales). Vista del receptor."
     },
     "rep": {
       "title": "Repertorio · {{name}} hoy",
@@ -160,14 +160,14 @@
       "twoStrikesSub_one": "{{count}} pitcheo",
       "twoStrikesSub_other": "{{count}} pitcheos",
       "whiffRule": "Abanicados: swings sin contacto entre swings totales. Es la misma regla en la zona, el repertorio y los lanzadores.",
-      "noTypes": "MLB no mandó el tipo de pitcheo (estadio sin rastreo): solo se cuentan los resultados.",
+      "noTypes": "No llegó el tipo de pitcheo (estadio sin rastreo): solo se cuentan los resultados.",
       "seasonType": "Temporada {{season}}: {{pct}} de uso · {{mph}} mph",
       "seasonNone": "Temporada {{season}}: no lo había tirado",
       "seasonOnly": "En {{season}} también tiró: {{list}}.",
-      "seasonNote_one": "Temporada {{season}}: repertorio de MLB con {{count}} pitcheo con rastreo.",
-      "seasonNote_other": "Temporada {{season}}: repertorio de MLB con {{count}} pitcheos con rastreo.",
-      "seasonNoteToday_one": "Temporada {{season}} con hoy: repertorio de MLB con {{count}} pitcheo con rastreo.",
-      "seasonNoteToday_other": "Temporada {{season}} con hoy: repertorio de MLB con {{count}} pitcheos con rastreo."
+      "seasonNote_one": "Temporada {{season}}: repertorio oficial con {{count}} pitcheo con rastreo.",
+      "seasonNote_other": "Temporada {{season}}: repertorio oficial con {{count}} pitcheos con rastreo.",
+      "seasonNoteToday_one": "Temporada {{season}} con hoy: repertorio oficial con {{count}} pitcheo con rastreo.",
+      "seasonNoteToday_other": "Temporada {{season}} con hoy: repertorio oficial con {{count}} pitcheos con rastreo."
     },
     "move": {
       "title": "Movimiento · IVB vs HB",
@@ -187,7 +187,7 @@
       "replay": "Repetir",
       "ext": "extensión {{feet}} pies",
       "split": "se separan a {{feet}} pies",
-      "caption": "Trayectoria real del rastreo de MLB. Tiempo real {{time}} s, mostrado {{slow}} veces más lento. «Se separan»: más de 4 pulgadas entre las dos.",
+      "caption": "Trayectoria real del rastreo oficial. Tiempo real {{time}} s, mostrado {{slow}} veces más lento. «Se separan»: más de 4 pulgadas entre las dos.",
       "apart": "Los dos pitcheos salen ya separados de la mano (más de 4 pulgadas).",
       "none": "Sin la trayectoria no se puede dibujar el vuelo.",
       "noGhost": "sin pitcheo anterior",
@@ -259,7 +259,7 @@
     "feet": "{{value}} ft",
     "feetUnit": "ft",
     "noTrackingPitch": "Plate speed, spin and break for this pitch are missing.",
-    "trackingNone": "MLB sends no tracking for this game (speed, type and break): the zone uses where the scorer marked each pitch.",
+    "trackingNone": "This game has no tracking (speed, type and break): the zone uses where the scorer marked each pitch.",
     "trackingPartial": "Tracking is arriving partially: some pitches still have no speed or break.",
     "plural": {
       "FF_one": "four-seamer",
@@ -316,7 +316,7 @@
       "cold": "Cold",
       "hot": "Hot",
       "loading": "Loading season zones…",
-      "noSeason": "MLB has no season zones for {{name}} yet.",
+      "noSeason": "No season zones for {{name}} yet.",
       "error": "Season zones could not be loaded.",
       "retry": "Retry",
       "caption": {
@@ -325,7 +325,7 @@
         "whiff": "Whiffs by zone (whiffs / swings): {{name}} today. Catcher's view.",
         "hits": "Hits by pitch location: {{name}} today. Catcher's view."
       },
-      "captionSeason": "{{name}}'s {{metric}} by zone in {{season}} (MLB hot zones). Catcher's view."
+      "captionSeason": "{{name}}'s {{metric}} by zone in {{season}} (official hot zones). Catcher's view."
     },
     "rep": {
       "title": "Arsenal · {{name}} today",
@@ -355,14 +355,14 @@
       "twoStrikesSub_one": "{{count}} pitch",
       "twoStrikesSub_other": "{{count}} pitches",
       "whiffRule": "Whiffs: swings without contact over total swings. Same rule in the zone, the arsenal and the pitchers tab.",
-      "noTypes": "MLB sent no pitch types (park without tracking): only results are counted.",
+      "noTypes": "No pitch types came in (park without tracking): only results are counted.",
       "seasonType": "{{season}} season: {{pct}} usage · {{mph}} mph",
       "seasonNone": "{{season}} season: not thrown",
       "seasonOnly": "In {{season}} he also threw: {{list}}.",
-      "seasonNote_one": "{{season}} season: MLB arsenal from {{count}} tracked pitch.",
-      "seasonNote_other": "{{season}} season: MLB arsenal from {{count}} tracked pitches.",
-      "seasonNoteToday_one": "{{season}} season incl. today: MLB arsenal from {{count}} tracked pitch.",
-      "seasonNoteToday_other": "{{season}} season incl. today: MLB arsenal from {{count}} tracked pitches."
+      "seasonNote_one": "{{season}} season: official arsenal from {{count}} tracked pitch.",
+      "seasonNote_other": "{{season}} season: official arsenal from {{count}} tracked pitches.",
+      "seasonNoteToday_one": "{{season}} season incl. today: official arsenal from {{count}} tracked pitch.",
+      "seasonNoteToday_other": "{{season}} season incl. today: official arsenal from {{count}} tracked pitches."
     },
     "move": {
       "title": "Movement · IVB vs HB",
@@ -382,7 +382,7 @@
       "replay": "Replay",
       "ext": "extension {{feet}} ft",
       "split": "split at {{feet}} ft",
-      "caption": "Real trajectory from MLB tracking. Real time {{time}} s, shown {{slow}} times slower. \"Split\": more than 4 inches apart.",
+      "caption": "Real trajectory from official tracking. Real time {{time}} s, shown {{slow}} times slower. \"Split\": more than 4 inches apart.",
       "apart": "Both pitches leave the hand already apart (more than 4 inches).",
       "none": "Without the trajectory the flight cannot be drawn.",
       "noGhost": "no previous pitch",

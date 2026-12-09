@@ -112,7 +112,7 @@
       "luckAria": "{{n}} contra el récord esperado",
       "noteFavorite": "Tu equipo va resaltado en oro.",
       "noteCut": "Sobre la línea de corte, los que hoy clasifican.",
-      "noteRuns": "La vista Carreras resalta DIF sin cambiar el orden de la tabla. Suerte: ganados de más (+) o de menos (−) contra el récord esperado de MLB.",
+      "noteRuns": "La vista Carreras resalta DIF sin cambiar el orden de la tabla. Suerte: ganados de más (+) o de menos (−) contra el récord esperado.",
       "noteSituations": "Toca una columna para ordenar.",
       "noteSorted": "Ordenado por {{name}}: se oculta la línea de corte y el cuadrito sigue siendo el puesto en la tabla. Toca otra vez la columna para volver.",
       "noteHidden": "Sin juegos aún: {{list}}.",
@@ -125,7 +125,7 @@
     },
     "glossary": {
       "title": "Tabla de posiciones",
-      "intro": "Datos de MLB StatsAPI. Con juegos en vivo la tabla se renueva cada minuto.",
+      "intro": "Datos oficiales. Con juegos en vivo la tabla se renueva cada minuto.",
       "record": {
         "term": "G-P",
         "name": "Ganados y perdidos"
@@ -165,7 +165,7 @@
       "expected": {
         "term": "Esp.",
         "name": "Récord esperado",
-        "description": "El récord que le tocaría por sus carreras anotadas y permitidas, según MLB."
+        "description": "El récord que le tocaría por sus carreras anotadas y permitidas, según los datos oficiales."
       },
       "luck": {
         "term": "Suerte",
@@ -239,7 +239,7 @@
       "margin": "{{winner}} {{score}} {{loser}}, mayor margen",
       "aria": "{{games}}. {{runs}}. {{blowout}}"
     },
-    "source": "Datos: MLB StatsAPI · {{league}} {{season}}.",
+    "source": "Datos oficiales · {{league}} {{season}}.",
     "tabs": {
       "teams": "Equipos",
       "new": "nuevo",
@@ -361,7 +361,7 @@
       "luckAria": "{{n}} vs expected record",
       "noteFavorite": "Your team is highlighted in gold.",
       "noteCut": "Above the cut line, the teams that qualify today.",
-      "noteRuns": "The Runs view highlights DIFF without changing the table order. Luck: wins above (+) or below (−) MLB's expected record.",
+      "noteRuns": "The Runs view highlights DIFF without changing the table order. Luck: wins above (+) or below (−) the expected record.",
       "noteSituations": "Tap a column to sort.",
       "noteSorted": "Sorted by {{name}}: the cut line is hidden and the small box is still the standings place. Tap the column again to go back.",
       "noteHidden": "No games yet: {{list}}.",
@@ -374,7 +374,7 @@
     },
     "glossary": {
       "title": "Standings",
-      "intro": "Data from MLB StatsAPI. With games in progress the table refreshes every minute.",
+      "intro": "Official data. With games in progress the table refreshes every minute.",
       "record": {
         "term": "W-L",
         "name": "Wins and losses"
@@ -414,7 +414,7 @@
       "expected": {
         "term": "Exp.",
         "name": "Expected record",
-        "description": "The record its runs scored and allowed point to, according to MLB."
+        "description": "The record its runs scored and allowed point to, according to the official data."
       },
       "luck": {
         "term": "Luck",
@@ -488,7 +488,7 @@
       "margin": "{{winner}} {{score}} {{loser}}, widest margin",
       "aria": "{{games}}. {{runs}}. {{blowout}}"
     },
-    "source": "Data: MLB StatsAPI · {{league}} {{season}}.",
+    "source": "Official data · {{league}} {{season}}.",
     "tabs": {
       "teams": "Teams",
       "new": "new",

@@ -243,7 +243,7 @@
     },
     "qualified": "Calificados igual que en Estadísticas: bateadores con {{pa}}+ AP (2 por juego del equipo) y lanzadores con {{ip}}+ IP (0.4 por juego del equipo). En las tasas (AVG, OBP, SLG, OPS, ISO, BB%, K%, EFE, WHIP, K/9, BB/9, FIP y PTS/J) solo cuentan los calificados y la barra arranca en el promedio de la liga («Liga» en cada tarjeta); en los conteos arranca en 0 y nadie entra con 0. Empates: T-n, y «+N empatados» cuando no caben en el top 10.",
     "fipNote": "FIP con la constante de {{league}} {{season}} ({{c}}).",
-    "source": "Datos: MLB StatsAPI · {{league}} {{season}}."
+    "source": "Datos oficiales · {{league}} {{season}}."
   },
   "en": {
     "fallback": {
@@ -489,6 +489,6 @@
     },
     "qualified": "Qualified like in Stats: hitters with {{pa}}+ PA (2 per team game) and pitchers with {{ip}}+ IP (0.4 per team game). Rate stats (AVG, OBP, SLG, OPS, ISO, BB%, K%, ERA, WHIP, K/9, BB/9, FIP and PTS/G) only count qualified players and the bar starts at the league average («League» on each card); counting stats start at 0 and nobody gets in with 0. Ties: T-n, and «+N tied» when they don't fit in the top 10.",
     "fipNote": "FIP with the {{league}} {{season}} constant ({{c}}).",
-    "source": "Data: MLB StatsAPI · {{league}} {{season}}."
+    "source": "Official data · {{league}} {{season}}."
   }
 }

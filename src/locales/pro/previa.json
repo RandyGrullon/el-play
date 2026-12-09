@@ -9,7 +9,7 @@
       "minutes": "min",
       "seconds": "seg",
       "soon": "A punto de empezar",
-      "waiting": "Ya es la hora · MLB lo marca como «{{state}}»",
+      "waiting": "Ya es la hora · el juego figura como «{{state}}»",
       "notPlayed": "Este juego no se jugará a la hora prevista.",
       "notPlayedReason": "Motivo: {{reason}}.",
       "notified": "Avisado",
@@ -49,7 +49,7 @@
       "pythag": "% pitagórico",
       "pythagAria": "{{team}}: {{value}} pitagórico",
       "real": "real {{pct}}",
-      "expected": "MLB espera {{record}}",
+      "expected": "esperado {{record}}",
       "pythagNote": "Lo que «merecen» por carreras anotadas y permitidas (exponente 1.83).",
       "pythagNoise_one": "Con {{count}} juego cada uno todavía es puro ruido.",
       "pythagNoise_other": "Con {{count}} juegos cada uno todavía es puro ruido.",
@@ -62,7 +62,7 @@
         "winners": "Contra equipos ganadores"
       },
       "today": "Hoy",
-      "splitsNote": "Récords por situación de MLB. Los que MLB todavía no da no salen.",
+      "splitsNote": "Récords por situación, de los datos oficiales. Los que todavía no se publican no salen.",
       "homeAwayAria": "{{home}} en casa y {{away}} de gira"
     },
     "series": {
@@ -79,7 +79,7 @@
       "more_one": "{{count}} juego más",
       "more_other": "{{count}} juegos más",
       "moreUntil": "El último, el {{date}}",
-      "loadedUntil": "calendario de MLB hasta el {{date}}",
+      "loadedUntil": "calendario oficial hasta el {{date}}",
       "lastSeason": "Serie de la temporada pasada ({{season}})",
       "lastTied": "Empate {{wins}}-{{losses}}"
     },
@@ -102,14 +102,14 @@
       "wl": "G-P",
       "arsenal": "Repertorio: {{list}}",
       "tbdTitle": "Abridores: por anunciar.",
-      "lidom": "MLB no publica los probables de LIDOM.",
-      "later": "MLB todavía no los anuncia.",
-      "note": "Abridores anunciados por MLB antes del juego, con su temporada y la mezcla de lanzamientos.",
+      "lidom": "Los probables de LIDOM no se publican.",
+      "later": "Todavía no se anuncian.",
+      "note": "Abridores anunciados antes del juego, con su temporada y la mezcla de lanzamientos.",
       "open": "Ver la ficha de {{name}} ({{team}})"
     },
     "lineups": {
       "title": "Alineaciones",
-      "aside": "publicadas por MLB",
+      "aside": "oficiales",
       "of": "Alineación de {{team}}",
       "pending": "Todavía no la publican."
     },
@@ -137,7 +137,7 @@
       "and": "y",
       "homeOf": "casa de {{teams}}",
       "measures": "Medidas en pies ({{list}}): jardín izquierdo, central y derecho.",
-      "noMeasures": "MLB no tiene las medidas de este parque.",
+      "noMeasures": "No hay medidas oficiales de este parque.",
       "aria": "Diagrama del parque: {{left}} pies por el jardín izquierdo, {{center}} al central y {{right}} al derecho.",
       "ariaNone": "Diagrama del parque sin medidas.",
       "ariaWind": "Viento {{wind}}.",
@@ -151,7 +151,7 @@
         "grass": "Grama",
         "artificial": "Artificial"
       },
-      "weatherLater": "El clima, el viento y los árbitros los publica MLB cuando empieza el juego.",
+      "weatherLater": "El clima, el viento y los árbitros se publican cuando empieza el juego.",
       "field": {
         "LF": "el jardín izquierdo",
         "CF": "el jardín central",
@@ -193,7 +193,7 @@
       "minutes": "min",
       "seconds": "sec",
       "soon": "About to start",
-      "waiting": "It's time · MLB lists it as “{{state}}”",
+      "waiting": "It's time · the game is listed as “{{state}}”",
       "notPlayed": "This game won't be played as scheduled.",
       "notPlayedReason": "Reason: {{reason}}.",
       "notified": "Alert on",
@@ -233,7 +233,7 @@
       "pythag": "Pythagorean %",
       "pythagAria": "{{team}}: {{value}} Pythagorean",
       "real": "actual {{pct}}",
-      "expected": "MLB expects {{record}}",
+      "expected": "expected {{record}}",
       "pythagNote": "What they “deserve” from runs scored and allowed (exponent 1.83).",
       "pythagNoise_one": "After {{count}} game each it's still pure noise.",
       "pythagNoise_other": "After {{count}} games each it's still pure noise.",
@@ -246,7 +246,7 @@
         "winners": "Vs. winning teams"
       },
       "today": "Today",
-      "splitsNote": "MLB situational records. Those MLB doesn't provide yet are left out.",
+      "splitsNote": "Official situational records. Those not published yet are left out.",
       "homeAwayAria": "{{home}} at home and {{away}} on the road"
     },
     "series": {
@@ -263,7 +263,7 @@
       "more_one": "{{count}} more game",
       "more_other": "{{count}} more games",
       "moreUntil": "The last one on {{date}}",
-      "loadedUntil": "MLB schedule through {{date}}",
+      "loadedUntil": "official schedule through {{date}}",
       "lastSeason": "Last season's series ({{season}})",
       "lastTied": "Tied {{wins}}-{{losses}}"
     },
@@ -286,14 +286,14 @@
       "wl": "W-L",
       "arsenal": "Arsenal: {{list}}",
       "tbdTitle": "Starters: to be announced.",
-      "lidom": "MLB doesn't publish LIDOM probables.",
-      "later": "MLB hasn't announced them yet.",
-      "note": "Starters announced by MLB before the game, with their season and pitch mix.",
+      "lidom": "LIDOM probables aren't published.",
+      "later": "They haven't been announced yet.",
+      "note": "Starters announced before the game, with their season and pitch mix.",
       "open": "Open {{name}} ({{team}})"
     },
     "lineups": {
       "title": "Lineups",
-      "aside": "posted by MLB",
+      "aside": "official",
       "of": "{{team}} lineup",
       "pending": "Not posted yet."
     },
@@ -321,7 +321,7 @@
       "and": "and",
       "homeOf": "home of {{teams}}",
       "measures": "Distances in feet ({{list}}): left, center and right field.",
-      "noMeasures": "MLB doesn't have this park's distances.",
+      "noMeasures": "No official distances for this park.",
       "aria": "Ballpark diagram: {{left}} feet to left, {{center}} to center and {{right}} to right.",
       "ariaNone": "Ballpark diagram without distances.",
       "ariaWind": "Wind {{wind}}.",
@@ -335,7 +335,7 @@
         "grass": "Grass",
         "artificial": "Artificial"
       },
-      "weatherLater": "MLB posts weather, wind and umpires when the game starts.",
+      "weatherLater": "Weather, wind and umpires are posted when the game starts.",
       "field": {
         "LF": "left field",
         "CF": "center field",

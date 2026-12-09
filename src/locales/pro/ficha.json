@@ -1,7 +1,7 @@
 {
   "es": {
     "title": "Ficha del pelotero",
-    "proError": "No llegó lo de MLB para esta ficha (situaciones, zonas, repertorio y carrera por fase).",
+    "proError": "No llegaron los datos oficiales de esta ficha (situaciones, zonas, repertorio y carrera por fase).",
     "retry": "Reintentar",
     "seasonPicker": "Temporada de la ficha",
     "seasonWithGames_one": "{{season}} · {{count}} J",
@@ -16,7 +16,7 @@
       "aria": "Ficha de {{name}}",
       "bio": "Datos del pelotero",
       "age": "{{age}} años en {{season}}",
-      "debut": "Debut MLB {{year}}",
+      "debut": "Debut en Grandes Ligas {{year}}",
       "draft": "Draft {{year}} · ronda {{round}}"
     },
     "awards": {
@@ -103,8 +103,8 @@
         "left": "Con corredores en posición",
         "right": "Sin corredores en posición",
         "season": "Toda la temporada",
-        "note": "MLB solo manda «con corredores en posición»: el otro lado es la temporada menos esos turnos.",
-        "noteP": "MLB solo manda «con corredores en posición»: se compara con lo que le batean en toda la temporada."
+        "note": "Solo se publica «con corredores en posición»: el otro lado es la temporada menos esos turnos.",
+        "noteP": "Solo se publica «con corredores en posición»: se compara con lo que le batean en toda la temporada."
       },
       "dayNight": {
         "title": "Día y noche",
@@ -192,7 +192,7 @@
       "mph": "{{mph}} mph",
       "count_one": "{{count}} pitcheo",
       "count_other": "{{count}} pitcheos",
-      "note": "Solo pitcheos con rastreo de MLB (algunos estadios no lo tienen): el total puede ser menor que los que tiró."
+      "note": "Solo pitcheos con rastreo (algunos estadios no lo tienen): el total puede ser menor que los que tiró."
     },
     "fantasy": {
       "title": "Fantasy {{season}}",
@@ -279,7 +279,7 @@
       "ariaRival": "{{metric}} contra cada equipo frente a su temporada",
       "ariaMonth": "{{metric}} de cada mes frente a su temporada",
       "noteRival": "Del juego a juego de la serie regular. Cada barra sale de su cifra de la temporada: a la derecha, mejor.",
-      "noteMonth": "Mes a mes de MLB. Cada barra sale de su cifra de la temporada: a la derecha, mejor."
+      "noteMonth": "Mes a mes, según los datos oficiales. Cada barra sale de su cifra de la temporada: a la derecha, mejor."
     },
     "byMonth": {
       "pa": "{{pa}} AP",
@@ -299,7 +299,7 @@
       "teams_other": "{{count}} eq."
     },
     "more": {
-      "title": "Más de MLB",
+      "title": "Más datos oficiales",
       "aside": "temporada",
       "tiles": {
         "pPa": "Pitcheos por AP",
@@ -318,8 +318,8 @@
         "runSupport": "Carreras de apoyo",
         "gidpPct": "% de doble play"
       },
-      "noteB": "De seasonAdvanced de MLB para esta liga. Swing y fallo = swings fallados entre swings.",
-      "noteP": "De seasonAdvanced de MLB para esta liga. Heredados: corredores que recibió en base y cuántos anotaron.",
+      "noteB": "Avanzadas oficiales de la temporada en esta liga. Swing y fallo = swings fallados entre swings.",
+      "noteP": "Avanzadas oficiales de la temporada en esta liga. Heredados: corredores que recibió en base y cuántos anotaron.",
       "movesTitle": "Movimientos",
       "moves": {
         "ASG": "Asignado a {{team}}",
@@ -341,7 +341,7 @@
       "dayNightLeft": "Día",
       "dayNightRight": "Noche",
       "ppg": "{{ppg}} por juego",
-      "footer": "Datos de MLB · LIDOM",
+      "footer": "Datos oficiales · LIDOM",
       "text": "{{name}} en la {{season}}: {{value}}",
       "sheetTitle": "Compartir la ficha",
       "preview": "Vista previa de la imagen",
@@ -353,7 +353,7 @@
   },
   "en": {
     "title": "Player profile",
-    "proError": "MLB data for this profile did not load (situations, zones, arsenal and career by phase).",
+    "proError": "Official data for this profile did not load (situations, zones, arsenal and career by phase).",
     "retry": "Try again",
     "seasonPicker": "Profile season",
     "seasonWithGames_one": "{{season}} · {{count}} G",
@@ -368,7 +368,7 @@
       "aria": "{{name}}'s profile",
       "bio": "Player details",
       "age": "Age {{age}} in {{season}}",
-      "debut": "MLB debut {{year}}",
+      "debut": "Big-league debut {{year}}",
       "draft": "Draft {{year}} · round {{round}}"
     },
     "awards": {
@@ -455,8 +455,8 @@
         "left": "With runners in scoring position",
         "right": "Without runners in scoring position",
         "season": "Whole season",
-        "note": "MLB only sends “with runners in scoring position”: the other side is the season minus those plate appearances.",
-        "noteP": "MLB only sends “with runners in scoring position”: it is compared with what hitters do against them all season."
+        "note": "Only “with runners in scoring position” is published: the other side is the season minus those plate appearances.",
+        "noteP": "Only “with runners in scoring position” is published: it is compared with what hitters do against them all season."
       },
       "dayNight": {
         "title": "Day and night",
@@ -544,7 +544,7 @@
       "mph": "{{mph}} mph",
       "count_one": "{{count}} pitch",
       "count_other": "{{count}} pitches",
-      "note": "Only pitches tracked by MLB (some ballparks lack tracking): the total can be lower than the pitches thrown."
+      "note": "Only tracked pitches (some ballparks lack tracking): the total can be lower than the pitches thrown."
     },
     "fantasy": {
       "title": "Fantasy {{season}}",
@@ -631,7 +631,7 @@
       "ariaRival": "{{metric}} against each team compared with their season",
       "ariaMonth": "{{metric}} each month compared with their season",
       "noteRival": "From the regular-season game log. Each bar starts at their season number: right is better.",
-      "noteMonth": "Month by month from MLB. Each bar starts at their season number: right is better."
+      "noteMonth": "Month by month, from the official data. Each bar starts at their season number: right is better."
     },
     "byMonth": {
       "pa": "{{pa}} PA",
@@ -651,7 +651,7 @@
       "teams_other": "{{count}} teams"
     },
     "more": {
-      "title": "More from MLB",
+      "title": "More official data",
       "aside": "season",
       "tiles": {
         "pPa": "Pitches per PA",
@@ -670,8 +670,8 @@
         "runSupport": "Run support",
         "gidpPct": "Double play %"
       },
-      "noteB": "From MLB seasonAdvanced for this league. Swing and miss = missed swings over swings.",
-      "noteP": "From MLB seasonAdvanced for this league. Inherited: runners on base when they entered and how many scored.",
+      "noteB": "Official advanced season stats for this league. Swing and miss = missed swings over swings.",
+      "noteP": "Official advanced season stats for this league. Inherited: runners on base when they entered and how many scored.",
       "movesTitle": "Transactions",
       "moves": {
         "ASG": "Assigned to {{team}}",
@@ -693,7 +693,7 @@
       "dayNightLeft": "Day",
       "dayNightRight": "Night",
       "ppg": "{{ppg}} per game",
-      "footer": "MLB data · LIDOM",
+      "footer": "Official data · LIDOM",
       "text": "{{name}} in {{season}}: {{value}}",
       "sheetTitle": "Share the profile",
       "preview": "Image preview",

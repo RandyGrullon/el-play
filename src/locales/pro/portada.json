@@ -67,7 +67,7 @@
       "played_other": "{{count}} de 5 jugados",
       "noGames": "Todavía no ha jugado",
       "next3": "Próximos 3",
-      "noNext": "No tiene juegos programados en el calendario de MLB.",
+      "noNext": "No tiene juegos programados en el calendario oficial.",
       "filtered": "Feed filtrado: solo los juegos de {{team}}",
       "partial": "Con los juegos de esta semana: la forma de toda la temporada todavía no llega a este servidor."
     },
@@ -163,8 +163,8 @@
       "lastGame": "Último",
       "probables": "Abridores:",
       "noProbables": "Abridores: por anunciar.",
-      "noProbablesLidom": "MLB no publica los probables de LIDOM.",
-      "noProbablesYet": "MLB todavía no los publica para este juego.",
+      "noProbablesLidom": "Los probables de LIDOM no se publican.",
+      "noProbablesYet": "Todavía no se publican para este juego.",
       "h2h": "Serie particular {{season}}",
       "h2hFirst": "Primer duelo",
       "h2hTied": "Empatada",
@@ -186,7 +186,7 @@
       "double": "Juego {{n}} de la doble",
       "ifNecessary": "Si es necesario",
       "swing": "Vaivén · prob. de ganar",
-      "swingSource": "MLB, turno por turno",
+      "swingSource": "turno por turno",
       "swingAria": "Vaivén de la probabilidad de ganar, {{away}} arriba y {{home}} abajo: {{away}} llegó a {{maxAway}} y {{home}} a {{maxHome}}; ganó {{winner}}.",
       "sparkAria": "Vaivén de la probabilidad de ganar, {{away}} arriba y {{home}} abajo; ganó {{winner}}.",
       "keyPlay": "Jugada del juego · {{half}}",
@@ -254,13 +254,13 @@
     },
     "footer": {
       "calendar": "Calendario completo",
-      "source": "Resultados, probabilidad de ganar y Game Score: MLB Stats API"
+      "source": "Resultados, probabilidad de ganar y Game Score: datos oficiales"
     },
     "calendar": {
       "title": "Calendario {{season}}",
       "titleShort": "Calendario",
       "filtered": "Solo los juegos de {{team}} (filtro de la portada)",
-      "empty": "MLB todavía no publica juegos para esta temporada.",
+      "empty": "Todavía no se publican juegos para esta temporada.",
       "final": "Final",
       "live": "En vivo",
       "postponed": "Pospuesto",
@@ -287,9 +287,9 @@
       "games_other": "{{count}} juegos por equipo",
       "midnight": "cuenta hasta las 12:00 a. m. del {{date}}",
       "ended": "La temporada {{season}} terminó el {{date}}.",
-      "noDate": "MLB todavía no publica las fechas de la próxima temporada.",
+      "noDate": "Todavía no se publican las fechas de la próxima temporada.",
       "endedEdition": "La edición {{season}} terminó el {{date}}.",
-      "noDateEdition": "MLB todavía no publica la fecha de la próxima edición.",
+      "noDateEdition": "Todavía no se publica la fecha de la próxima edición.",
       "noGames": "No hay juegos programados por ahora."
     },
     "leagues": {
@@ -375,7 +375,7 @@
       "played_other": "{{count}} of 5 played",
       "noGames": "Hasn't played yet",
       "next3": "Next 3",
-      "noNext": "No games scheduled on MLB's calendar.",
+      "noNext": "No games scheduled on the official calendar.",
       "filtered": "Feed filtered: only {{team}} games",
       "partial": "From this week’s games: the full-season form hasn’t reached this server yet."
     },
@@ -471,8 +471,8 @@
       "lastGame": "Last game",
       "probables": "Starters:",
       "noProbables": "Starters: TBA.",
-      "noProbablesLidom": "MLB doesn't publish LIDOM probable pitchers.",
-      "noProbablesYet": "MLB hasn't published them for this game yet.",
+      "noProbablesLidom": "LIDOM probable pitchers aren't published.",
+      "noProbablesYet": "They haven't been published for this game yet.",
       "h2h": "Season series {{season}}",
       "h2hFirst": "First meeting",
       "h2hTied": "Tied",
@@ -494,7 +494,7 @@
       "double": "Game {{n}} of doubleheader",
       "ifNecessary": "If necessary",
       "swing": "Swing · win prob.",
-      "swingSource": "MLB, play by play",
+      "swingSource": "play by play",
       "swingAria": "Win probability swing, {{away}} on top and {{home}} below: {{away}} peaked at {{maxAway}} and {{home}} at {{maxHome}}; {{winner}} won.",
       "sparkAria": "Win probability swing, {{away}} on top and {{home}} below; {{winner}} won.",
       "keyPlay": "Play of the game · {{half}}",
@@ -562,13 +562,13 @@
     },
     "footer": {
       "calendar": "Full schedule",
-      "source": "Results, win probability and Game Score: MLB Stats API"
+      "source": "Results, win probability and Game Score: official data"
     },
     "calendar": {
       "title": "Schedule {{season}}",
       "titleShort": "Schedule",
       "filtered": "Only {{team}} games (filter from the home screen)",
-      "empty": "MLB hasn't published games for this season yet.",
+      "empty": "No games have been published for this season yet.",
       "final": "Final",
       "live": "Live",
       "postponed": "Postponed",
@@ -595,9 +595,9 @@
       "games_other": "{{count}} games per team",
       "midnight": "counting to 12:00 a.m. on {{date}}",
       "ended": "The {{season}} season ended on {{date}}.",
-      "noDate": "MLB hasn't published next season's dates yet.",
+      "noDate": "Next season's dates haven't been published yet.",
       "endedEdition": "The {{season}} edition ended on {{date}}.",
-      "noDateEdition": "MLB hasn't published the next edition's dates yet.",
+      "noDateEdition": "The next edition's dates haven't been published yet.",
       "noGames": "No games scheduled for now."
     },
     "leagues": {

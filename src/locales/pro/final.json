@@ -143,8 +143,8 @@
     },
     "wp": {
       "title": "Probabilidad de ganar",
-      "aside": "por turno · MLB",
-      "none": "MLB no publicó la probabilidad de ganar de este juego.",
+      "aside": "por turno",
+      "none": "No se publicó la probabilidad de ganar de este juego.",
       "marker": "Jugada clave {{n}}: {{name}}, {{gain}} % para {{team}}",
       "atEnd": "{{team}} al final",
       "peak": "Pico de {{team}}",
@@ -170,7 +170,7 @@
     },
     "figures": {
       "title": "Figuras del juego",
-      "aside": "Game Score MLB",
+      "aside": "Game Score",
       "pitcher1": "{{ip}} IP · {{k}} K",
       "pitcher2": "{{r}} C · {{bb}} BB",
       "rbi_one": "{{count}} CI",
@@ -384,8 +384,8 @@
     },
     "wp": {
       "title": "Win probability",
-      "aside": "by plate appearance · MLB",
-      "none": "MLB didn't publish win probability for this game.",
+      "aside": "by plate appearance",
+      "none": "Win probability wasn't published for this game.",
       "marker": "Key play {{n}}: {{name}}, {{gain}}% for {{team}}",
       "atEnd": "{{team}} at the end",
       "peak": "{{team}} peak",
@@ -411,7 +411,7 @@
     },
     "figures": {
       "title": "Stars of the game",
-      "aside": "MLB Game Score",
+      "aside": "Game Score",
       "pitcher1": "{{ip}} IP · {{k}} K",
       "pitcher2": "{{r}} R · {{bb}} BB",
       "rbi_one": "{{count}} RBI",

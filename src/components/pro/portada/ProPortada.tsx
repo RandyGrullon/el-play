@@ -2,13 +2,14 @@
 // 1) fecha, «Actualizado hace…» y el título que abre la hoja de ligas; 2) pizarra de la jornada y avance de la
 // temporada; 3) termómetro de la liga; 4) chips de días; 5) juegos en vivo arriba del feed; 6) por empezar (el primero
 // cara a cara); 7) finales (la destacada con vaivén y jugada del juego); 8) lo mejor de la jornada; 9) calendario
-// completo. Fuera de temporada, una cuenta regresiva. El Lite (index.tsx) no cambia: esto solo se monta en PRO.
+// completo. Fuera de temporada, una cuenta regresiva y el minijuego (como la web). El Lite (index.tsx) no cambia: esto
+// solo se monta en PRO.
 // Lo que el servidor todavía no da (producción sin las rutas PRO) sale de lo que sí hay: posiciones y calendario del Lite.
-import React, { useMemo, useState } from 'react';
+import React, { Suspense, lazy, useMemo, useState } from 'react';
 import { Pressable, View, useWindowDimensions } from 'react-native';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useTranslation } from 'react-i18next';
-import { ArrowRight, CalendarDays, CalendarX2, ChevronDown } from 'lucide-react-native';
+import { ArrowRight, CalendarDays, CalendarX2, ChevronDown, Gamepad2 } from 'lucide-react-native';
 import type { Schedule, ScheduleGame, StandingRow } from '../../../types';
 import type { ScheduleGamePro } from '../../../types/pro-juego';
 import type { FormGame } from '../../../types/pro-liga';
@@ -76,6 +77,9 @@ export interface ProPortadaProps {
 
 const SKELETON_WEIGHTS = [1, 1, 1.15, 1.45];
 
+// El minijuego de fuera de temporada (el mismo del Lite): solo se carga si se quiere jugar
+const MiniGame = lazy(() => import('../../game/MiniGame'));
+
 // «Actualizado hace 7 s» en su píldora: el UpdatedAgo del kit con el gris reforzado (4.5:1 sobre `raised` en claro)
 const UpdatedPill: React.FC<{ at: number; staleAfter: number }> = ({ at, staleAfter }) => {
     const { t } = useTranslation();
@@ -120,6 +124,7 @@ export const ProPortada: React.FC<ProPortadaProps> = ({ schedule, byDay, days, t
     const { favoriteTeamId } = usePreferences();
     const [leaguesOpen, setLeaguesOpen] = useState(false);
     const [calendarOpen, setCalendarOpen] = useState(false);
+    const [playing, setPlaying] = useState(false);
     // Reloj de la portada (cada 30 s): tiles, próximos juegos y la hoja de ligas
     const now = useNow(30000);
 
@@ -376,9 +381,18 @@ export const ProPortada: React.FC<ProPortadaProps> = ({ schedule, byDay, days, t
         );
     else
         body = (
-            <Enter>
-                <OffSeason league={activeLeague} leagueName={leagueName} shortName={leagueConfig.shortName} color={leagueConfig.inkLight} season={season.data} unknown={!season.data && isPermanent(season.error)} timeZone={timeZone} />
-            </Enter>
+            <>
+                <Enter>
+                    <OffSeason league={activeLeague} leagueName={leagueName} shortName={leagueConfig.shortName} color={leagueConfig.inkLight} season={season.data} unknown={!season.data && isPermanent(season.error)} timeZone={timeZone} />
+                </Enter>
+                {playing ? (
+                    <Suspense fallback={<Skeleton height={280} />}>
+                        <MiniGame leagueColor={leagueConfig.color} leagueName={leagueConfig.shortName} />
+                    </Suspense>
+                ) : (
+                    <ProButton label={t('games.playMini')} icon={(color) => <Gamepad2 size={18} color={color} />} onPress={() => setPlaying(true)} style={{ alignSelf: 'flex-start' }} />
+                )}
+            </>
         );
 
     return (

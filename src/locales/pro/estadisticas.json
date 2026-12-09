@@ -40,7 +40,7 @@
       "B_poder": "ISO poder aislado (SLG − AVG) · EXB extrabases · VB/HR turnos por jonrón (menos es mejor).",
       "B_disciplina": "BB% y K% por aparición al plato · en K% menos es mejor.",
       "B_corrido": "BR bases robadas · AR atrapado robando · BR% éxito robando · DP rodados de doble play (menos es mejor).",
-      "B_fantasy": "Puntos del Fantasy de El Play en la {{season}} · Últ. 5: puntos en sus últimos 5 juegos de la fase (MLB los da desde el 5.º juego).",
+      "B_fantasy": "Puntos del Fantasy de El Play en la {{season}} · Últ. 5: puntos en sus últimos 5 juegos de la fase (se publican desde el 5.º juego).",
       "P_clasico": "EFE+ compara la EFE con la liga (100 = promedio, más es mejor) · G-P ganados y perdidos · IP entradas lanzadas.",
       "P_dominio": "FIP ajustado a la liga en la {{season}} (constante {{fip}}) · K% ponches por bateador.",
       "P_control": "Por 9 entradas y por bateador · en esta vista menos es mejor.",
@@ -325,10 +325,10 @@
           "long": "Passed balls"
         }
       },
-      "empty": "MLB todavía no tiene la defensa de esta fase.",
+      "empty": "Todavía no hay datos de defensa de esta fase.",
       "emptyFilter": "Nadie con entradas suficientes en esta posición.",
       "all": "Ver los {{count}} defensores",
-      "note": "Defensa de MLB (no estaba en la app): con {{inn}}+ entradas en la posición. El color compara con los de su misma posición; en errores y passed balls menos es mejor.",
+      "note": "Defensa oficial (no estaba en la app): con {{inn}}+ entradas en la posición. El color compara con los de su misma posición; en errores y passed balls menos es mejor.",
       "more_one": "Ver {{count}} más (de {{total}})",
       "more_other": "Ver {{count}} más (de {{total}})"
     },
@@ -554,7 +554,7 @@
         "opsPlus": "Con 100 está en el promedio de la liga; 130 es un 30 % mejor.",
         "eraPlus": "Con 100 está en el promedio de la liga; más es mejor.",
         "fip": "Lo que depende solo del lanzador (ponches, boletos y jonrones), en la escala de la EFE de esta liga.",
-        "last5": "Puntos de fantasy de sus últimos 5 juegos de la fase. MLB los da cuando ya jugó 5.",
+        "last5": "Puntos de fantasy de sus últimos 5 juegos de la fase. Se publican cuando ya jugó 5.",
         "pts": "Puntos del Fantasy de El Play con la misma regla del juego."
       },
       "percentile": {
@@ -618,7 +618,7 @@
       "B_poder": "ISO isolated power (SLG − AVG) · XBH extra-base hits · AB/HR at bats per homer (lower is better).",
       "B_disciplina": "BB% and K% per plate appearance · for K% lower is better.",
       "B_corrido": "SB stolen bases · CS caught stealing · SB% success rate · GDP double plays (lower is better).",
-      "B_fantasy": "El Play Fantasy points in {{season}} · Last 5: points in their last 5 games of the phase (MLB sends them from the 5th game).",
+      "B_fantasy": "El Play Fantasy points in {{season}} · Last 5: points in their last 5 games of the phase (published from the 5th game).",
       "P_clasico": "ERA+ compares ERA with the league (100 = average, higher is better) · W-L wins and losses · IP innings pitched.",
       "P_dominio": "FIP scaled to the league in {{season}} (constant {{fip}}) · K% strikeouts per batter.",
       "P_control": "Per 9 innings and per batter · in this view lower is better.",
@@ -903,10 +903,10 @@
           "long": "Passed balls"
         }
       },
-      "empty": "MLB does not have defense for this phase yet.",
+      "empty": "No defense data for this phase yet.",
       "emptyFilter": "Nobody with enough innings at this position.",
       "all": "See all {{count}} fielders",
-      "note": "MLB defense (new in the app): {{inn}}+ innings at the position. Colors compare with players at the same position; for errors and passed balls lower is better.",
+      "note": "Official fielding data (new in the app): {{inn}}+ innings at the position. Colors compare with players at the same position; for errors and passed balls lower is better.",
       "more_one": "Show {{count}} more (of {{total}})",
       "more_other": "Show {{count}} more (of {{total}})"
     },
@@ -1132,7 +1132,7 @@
         "opsPlus": "100 is league average; 130 is 30% better.",
         "eraPlus": "100 is league average; higher is better.",
         "fip": "Only what the pitcher controls (strikeouts, walks and homers), on this league's ERA scale.",
-        "last5": "Fantasy points in their last 5 games of the phase. MLB sends them once they have played 5.",
+        "last5": "Fantasy points in their last 5 games of the phase. Published once they have played 5.",
         "pts": "El Play Fantasy points with the same scoring as the game."
       },
       "percentile": {

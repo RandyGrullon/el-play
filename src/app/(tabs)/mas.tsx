@@ -1,5 +1,6 @@
 // «Más»: cuenta, modo Lite/PRO, liga, tema, idioma, texto grande, animaciones, avisos, pasarle El Play a alguien (los pasos
-// de la web para instalarla según el navegador) y privacidad (igual que MorePage de la web).
+// de la web para instalarla según el navegador) y privacidad (igual que MorePage de la web). En el modo PRO es el Centro
+// PRO (components/pro/mas/ProMorePage) con los tipos de aviso y la invitación de siempre; el Lite sigue igual.
 import React, { useId, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -12,8 +13,10 @@ import { Card, Row, Segmented, Title, Txt } from '../../components/ui';
 import { AppSwitch } from '../../components/AppSwitch';
 import { AccountCard } from '../../components/account/AccountCard';
 import { ModeCard } from '../../components/pro/ModeCard';
+import { ProMorePage } from '../../components/pro/mas/ProMorePage';
 import { InstallGuide } from '../../components/install/InstallGuide';
 import { AlertSettings } from '../../components/alerts/AlertSettings';
+import { useIsPro } from '../../lib/pro';
 import { useLeague } from '../../state/league';
 import { usePreferences, type AnimationMode } from '../../state/preferences';
 import { useColors, useTheme, type ThemePreference } from '../../theme/theme';
@@ -36,12 +39,52 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
 );
 
 export default function MoreScreen() {
+    const pro = useIsPro();
+    return pro ? (
+        <ProMorePage>
+            <AlertSettings />
+            <InviteRow />
+        </ProMorePage>
+    ) : (
+        <MoreLite />
+    );
+}
+
+/** «Pasarle El Play a alguien» en el modo PRO: la misma fila del Lite */
+const InviteRow: React.FC = () => {
+    const { t } = useTranslation();
+    const colors = useColors();
+    const [invite, setInvite] = useState(false);
+    return (
+        <>
+            <Card padded={false} style={{ overflow: 'hidden' }}>
+                <Pressable onPress={() => setInvite(true)} accessibilityRole="button" style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16, opacity: pressed ? 0.7 : 1 })}>
+                    <View style={{ width: 40, height: 40, borderRadius: 20, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.raised }}>
+                        <Share2 size={18} color={colors.ink} />
+                    </View>
+                    <View style={{ flex: 1, minWidth: 0 }}>
+                        <Txt weight="semibold">{t('install.invite.row')}</Txt>
+                        <Txt size={14} tone="muted">
+                            {t('install.invite.rowHint')}
+                        </Txt>
+                    </View>
+                    <ChevronRight size={18} color={colors.muted} />
+                </Pressable>
+            </Card>
+            {invite && <InstallGuide onClose={() => setInvite(false)} />}
+        </>
+    );
+};
+
+function MoreLite() {
     const { t, i18n } = useTranslation();
     const colors = useColors();
     const router = useRouter();
     const { leagues, activeLeague, setActiveLeague } = useLeague();
     const { preference, setPreference } = useTheme();
-    const { animationMode, setAnimationMode, largeText, setLargeText } = usePreferences();
+    const { animationMode: savedAnimationMode, setAnimationMode, largeText, setLargeText } = usePreferences();
+    // «Cine» solo se elige en el PRO: aquí se ve como «Todas» (como el Lite de la web)
+    const animationMode: AnimationMode = savedAnimationMode === 'cine' ? 'all' : savedAnimationMode;
     const lang = i18n.language.startsWith('en') ? 'en' : 'es';
     const version = Constants.expoConfig?.version ?? '1.0.0';
     const [invite, setInvite] = useState(false);

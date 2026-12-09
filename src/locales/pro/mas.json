@@ -1,4 +1,722 @@
 {
-  "es": {},
-  "en": {}
+  "es": {
+    "retry": "Reintentar",
+    "center": {
+      "eyebrow": "Centro PRO",
+      "noName": "Tu cuenta",
+      "syncAccount": "PRO en tu cuenta",
+      "syncDevice": "PRO en este teléfono",
+      "installed": "Instalada",
+      "install": "Instalar",
+      "permission": {
+        "granted": "Avisos permitidos",
+        "denied": "Avisos bloqueados",
+        "default": "Avisos sin activar",
+        "needs-install": "Avisos: instala la app",
+        "unsupported": "Sin avisos aquí"
+      },
+      "withAlert_one": "con aviso",
+      "withAlert_other": "con aviso"
+    },
+    "team": {
+      "title": "Mi equipo",
+      "order": "En orden de la tabla",
+      "pick": "Elige tu equipo",
+      "yours": "{{team}}, tu equipo",
+      "none": "Elige tu equipo",
+      "noneHint": "Toca un logo y aquí sale su récord, su racha y su próximo juego.",
+      "error": "No pudimos cargar la tabla. Vuelve a intentarlo en un momento.",
+      "aria": "Tu equipo: {{team}}, {{record}}, {{rank}}.º lugar",
+      "favorite": "Favorito",
+      "unfavorite": "Quitar a {{team}} de favorito",
+      "runs": "{{scored}} CA · {{allowed}} CP",
+      "rank": "Lugar",
+      "rankValue": "{{n}}.º",
+      "gb": "JD",
+      "diff": "Dif.",
+      "streak": "Racha",
+      "split": {
+        "home": "Casa",
+        "away": "Visita",
+        "expected": "Esp."
+      },
+      "expectedNote": "Esp.: el récord que dan sus carreras ({{scored}} CA, {{allowed}} CP) con la fórmula de Pitágoras.",
+      "last10": "Últimos 10",
+      "lastGame_one": "Último: {{result}} {{score}} {{where}} {{team}} · {{count}} de 10",
+      "lastGame_other": "Último: {{result}} {{score}} {{where}} {{team}} · {{count}} de 10",
+      "noGames": "Todavía no ha jugado en esta fase.",
+      "next": "Próximo",
+      "vs": "vs",
+      "at": "en",
+      "atHome": "En casa",
+      "away": "De visita",
+      "choose": "Elegir a {{team}} como tu equipo",
+      "splitLong": {
+        "home": "Récord en casa",
+        "away": "Récord de visita",
+        "expected": "Récord esperado"
+      }
+    },
+    "alerts": {
+      "title": "Mis avisos",
+      "limit": "Hasta 30 juegos",
+      "state": {
+        "granted": {
+          "title": "Avisos permitidos",
+          "text": "En este teléfono. Te avisamos 10 minutos antes y cuando empieza cada juego con campana, aunque la app esté cerrada."
+        },
+        "denied": {
+          "title": "Avisos bloqueados",
+          "text": "Están bloqueados en los ajustes del teléfono para El Play. Actívalos y vuelve aquí."
+        },
+        "default": {
+          "title": "Avisos sin activar",
+          "text": "Permite los avisos y te avisamos 10 minutos antes y cuando empieza cada juego con campana, aunque la app esté cerrada."
+        },
+        "needs-install": {
+          "title": "Instala El Play para los avisos",
+          "text": "En iPhone los avisos solo funcionan con El Play instalada en tu pantalla de inicio."
+        },
+        "unsupported": {
+          "title": "Aquí no hay avisos",
+          "text": "Los avisos llegan en la app del teléfono."
+        }
+      },
+      "allow": "Permitir avisos",
+      "test": "Probar aviso",
+      "testBody": "Así te llega el aviso de un juego.",
+      "testSent": "Listo: te mandamos un aviso de prueba.",
+      "testFailed": "El teléfono no dejó mostrar el aviso de prueba.",
+      "check": "Revisar permiso",
+      "checking": "Revisando…",
+      "checkHint": "El Play lo revisa cada vez que vuelves a la app.",
+      "checked": {
+        "granted": "Revisado ahora: siguen permitidos.",
+        "denied": "Revisado ahora: siguen bloqueados.",
+        "other": "Revisado ahora: todavía no los has permitido."
+      },
+      "howToUnblock": "En el navegador: toca el candado o «⋮» junto a la dirección › Configuración del sitio › Notificaciones › Permitir.",
+      "preview": "Así te llega",
+      "before": "hoy, 10 min antes",
+      "now": "ahora",
+      "on": "Con aviso",
+      "off": "Sin aviso",
+      "tapToAdd": "Toca para que te avisemos",
+      "count_one": "{{count}} juego",
+      "count_other": "{{count}} juegos",
+      "noneOn": "Ningún juego con aviso. Toca el interruptor de uno de abajo.",
+      "noGames": "No hay juegos por empezar en los próximos días.",
+      "today": "Hoy",
+      "at": "en",
+      "add": "Avisarme de este juego",
+      "remove": "Quitar el aviso de este juego",
+      "rowOn": "Aviso de {{away}} en {{home}}, {{day}} {{time}}: activado",
+      "rowOff": "Aviso de {{away}} en {{home}}, {{day}} {{time}}: apagado",
+      "howToEnable": "Abrir ajustes",
+      "howToUnblockIos": "En el iPhone: Ajustes › El Play › Notificaciones › Permitir notificaciones.",
+      "howToUnblockAndroid": "En Android: Ajustes › Apps › El Play › Notificaciones › Activar.",
+      "follow": {
+        "title": "Seguir en la pantalla de bloqueo",
+        "app": "En la app",
+        "hint": "Al empezar un juego, el marcador puede ir a la pantalla de bloqueo, a la isla dinámica o a una notificación fija.",
+        "auto": "Automático con mi equipo",
+        "autoHint": "Empieza solo con los juegos de tu equipo favorito.",
+        "autoTeam": "Empieza solo con los juegos de {{team}}.",
+        "ask": "Preguntar",
+        "askHint": "Te pregunta al empezar un juego con aviso.",
+        "never": "Nunca",
+        "neverHint": "Solo los avisos: el marcador no sale de la app."
+      }
+    },
+    "prefs": {
+      "title": "Preferencias PRO",
+      "density": "Densidad de tablas",
+      "comfortable": "Cómoda",
+      "compact": "Compacta",
+      "previewCaption": "Vista previa de una tabla con filas de {{rows}} px",
+      "team": "Equipo",
+      "diff": "Dif.",
+      "columns": "Columnas por defecto",
+      "columnsHint": "Las demás quedan a un toque en cada tabla.",
+      "hitting": "Bateo",
+      "pitching": "Pitcheo",
+      "columnName": {
+        "avg": "promedio de bateo",
+        "obp": "promedio de embasarse",
+        "slg": "slugging",
+        "ops": "embase más slugging",
+        "iso": "poder aislado",
+        "babip": "promedio de bolas en juego",
+        "kPct": "ponches por aparición",
+        "bbPct": "boletos por aparición",
+        "era": "efectividad",
+        "whip": "boletos y hits por entrada",
+        "k9": "ponches cada 9 entradas",
+        "bb9": "boletos cada 9 entradas",
+        "kBb": "ponches por boleto",
+        "fip": "efectividad que depende solo del lanzador"
+      },
+      "animation": "Nivel de animación",
+      "cine": "Cine",
+      "animationHint": {
+        "smart": "Grandes: en los juegos de tu equipo, todas las jugadas; en los demás, jonrones, ponches, fin de entrada, sin hit y victorias.",
+        "all": "Todas: una animación con cada jugada de cualquier juego, con el batazo a su punto real.",
+        "cine": "Cine: todas las jugadas, un 30 % más largas y con sus datos encima (foto, lanzamiento, probabilidad de ganar y presión).",
+        "off": "Apagadas: nada se mueve; el marcador cambia y cada pieza aparece con un fundido."
+      },
+      "reduced": "Si el teléfono tiene «reducir movimiento», todo queda quieto.",
+      "reducedOn": "Tu teléfono tiene «reducir movimiento»: todo queda quieto, con fundidos.",
+      "showAnimations": "Ver las animaciones en acción"
+    },
+    "glossary": {
+      "section": "Glosario PRO",
+      "title": "Qué mide cada cifra",
+      "count_one": "{{count}} métrica",
+      "count_other": "{{count}} métricas",
+      "placeholder": "Busca una métrica: OPS, FIP, BABIP…",
+      "groups": "Grupo de métricas",
+      "leader": "Líder:",
+      "league": "Liga {{value}}",
+      "noLeader": "Todavía nadie califica en esta métrica.",
+      "fipConstant": "constante de la liga",
+      "barAria": "{{leader}} {{value}}; promedio de la liga {{league}}; {{scale}}",
+      "scale": "escala de {{zero}} a {{top}}",
+      "scaleLower": "menos es mejor: la escala va al revés, de {{top}} a la izquierda a {{zero}} a la derecha",
+      "error": "No pudimos cargar los líderes del glosario.",
+      "noteBar": "La barra más larga siempre es la mejor: en las de «menos es mejor» la escala va al revés.",
+      "noteCurrent": "Líderes de la temporada {{season}}.",
+      "notePrevious_one": "Líderes de la temporada {{season}} completa: la {{current}} lleva {{count}} juego por equipo.",
+      "notePrevious_other": "Líderes de la temporada {{season}} completa: la {{current}} lleva {{count}} juegos por equipo.",
+      "noteQualified": "Entran con {{pa}}+ AP o {{ip}}+ IP.",
+      "noteFip": "El FIP usa la constante de la LIDOM {{season}} ({{fip}}).",
+      "metrics": {
+        "ops": {
+          "term": "OPS",
+          "name": "Embase más slugging",
+          "formula": "OPS = OBP + SLG"
+        },
+        "iso": {
+          "term": "ISO",
+          "name": "Poder aislado",
+          "formula": "ISO = SLG − AVG"
+        },
+        "babip": {
+          "term": "BABIP",
+          "name": "Promedio de bolas en juego",
+          "formula": "BABIP = (H − HR) / (VB − K − HR + ES)"
+        },
+        "kPct": {
+          "term": "K%",
+          "name": "Ponches por aparición",
+          "formula": "K% = K / AP"
+        },
+        "bbPct": {
+          "term": "BB%",
+          "name": "Boletos por aparición",
+          "formula": "BB% = BB / AP"
+        },
+        "era": {
+          "term": "EFE",
+          "name": "Efectividad",
+          "formula": "EFE = CL × 9 / IP"
+        },
+        "fip": {
+          "term": "FIP",
+          "name": "Efectividad que depende solo del lanzador (ponches, boletos y jonrones)",
+          "formula": "FIP = (13·HR + 3·(BB + GP) − 2·K) / IP + {{fip}}"
+        },
+        "whip": {
+          "term": "WHIP",
+          "name": "Boletos y hits por entrada",
+          "formula": "WHIP = (BB + H) / IP"
+        },
+        "k9": {
+          "term": "K/9",
+          "name": "Ponches cada 9 entradas",
+          "formula": "K/9 = K × 9 / IP"
+        },
+        "kBb": {
+          "term": "K/BB",
+          "name": "Ponches por boleto",
+          "formula": "K/BB = K / BB"
+        }
+      }
+    },
+    "league": {
+      "title": "Liga",
+      "change": "Liga: {{league}}. {{state}}. Cambiar de liga",
+      "regular": "Regular hasta {{date}}",
+      "break": "Pausa: la postemporada empieza el {{date}}",
+      "post": "Postemporada hasta {{date}}",
+      "pre_one": "Empieza el {{date}} (en {{count}} día)",
+      "pre_other": "Empieza el {{date}} (en {{count}} días)",
+      "off": "Terminó el {{date}}",
+      "games": "{{live}} en vivo · {{today}} hoy"
+    },
+    "moves": {
+      "title": "Movimientos de la liga",
+      "error": "No pudimos cargar los movimientos.",
+      "ofAll_one": "movimiento de los 6 equipos",
+      "ofAll_other": "movimientos de los 6 equipos",
+      "ofTeam_one": "movimiento de {{team}}",
+      "ofTeam_other": "movimientos de {{team}}",
+      "filter": "Filtrar movimientos",
+      "all": "Todos",
+      "only": "Solo {{team}}",
+      "none": "Sin movimientos en estos días.",
+      "seeAll_one": "Ver el movimiento",
+      "seeAll_other": "Ver los {{count}} movimientos",
+      "sheet_one": "{{count}} movimiento",
+      "sheet_other": "{{count}} movimientos",
+      "source": "Fuente: datos oficiales (movimientos de los equipos de la liga de los últimos 30 días).",
+      "kind": {
+        "assigned": "Asignado",
+        "activated": "Activado",
+        "status": "Cambio de estado",
+        "signed": "Firmado",
+        "released": "Liberado",
+        "trade": "Cambio",
+        "designated": "Designado",
+        "optioned": "Enviado",
+        "recalled": "Llamado"
+      },
+      "short": {
+        "LHP": "Zurdo",
+        "RHP": "Derecho",
+        "P": "Lanzador",
+        "C": "Receptor",
+        "1B": "1B",
+        "2B": "2B",
+        "3B": "3B",
+        "SS": "SS",
+        "LF": "LF",
+        "CF": "CF",
+        "RF": "RF",
+        "OF": "Jardinero",
+        "IF": "Infielder",
+        "DH": "BD",
+        "UT": "Utility"
+      },
+      "position": {
+        "LHP": "Lanzador zurdo",
+        "RHP": "Lanzador derecho",
+        "P": "Lanzador",
+        "C": "Receptor",
+        "1B": "Primera base",
+        "2B": "Segunda base",
+        "3B": "Tercera base",
+        "SS": "Campocorto",
+        "LF": "Jardinero izquierdo",
+        "CF": "Jardinero central",
+        "RF": "Jardinero derecho",
+        "OF": "Jardinero",
+        "IF": "Infielder",
+        "DH": "Bateador designado",
+        "UT": "Utility"
+      }
+    },
+    "history": {
+      "title": "Historia de la liga",
+      "since": "desde {{year}}",
+      "titles": "Campeonatos",
+      "titlesAria": "Campeonatos de cada equipo desde {{year}}",
+      "latest": "Últimos campeones",
+      "series": "Ganó la final {{wins}}-{{losses}} a {{team}}",
+      "against": "En la final ante {{team}}",
+      "awards": "Premios {{season}}",
+      "award": {
+        "mvp": "Jugador más valioso",
+        "pitcher": "Lanzador del año",
+        "rookie": "Novato del año",
+        "manager": "Mánager del año",
+        "finalMvp": "MVP de la final"
+      },
+      "seeAll_one": "Ver el campeón",
+      "seeAll_other": "Ver los {{count}} campeones",
+      "sheet": "Todos los campeones",
+      "note": "Los datos oficiales tienen los campeones desde {{year}} y los premios desde 2007; lo anterior no está disponible.",
+      "missing": "Sin datos oficiales: {{seasons}}.",
+      "none": "Todavía no hay datos de la historia de esta liga.",
+      "error": "No pudimos cargar la historia de la liga."
+    },
+    "about": {
+      "title": "Acerca de",
+      "version": "Versión",
+      "published": "Publicada",
+      "check": "Buscar actualización",
+      "checkingButton": "Buscando…",
+      "checking": "Buscando la versión publicada…",
+      "current": "Estás al día: {{version}} es la versión publicada.",
+      "updating": "Hay una versión nueva: actualizando…",
+      "failed": "No se pudo revisar ahora. Inténtalo con conexión.",
+      "auto": "El Play se actualiza solo; aquí lo puedes forzar.",
+      "account": "Tu cuenta",
+      "signOut": "Salir",
+      "data": "Servicios públicos de datos del béisbol",
+      "dataHint": "Marcadores, jugadas y estadísticas de {{league}}",
+      "footer": "Datos oficiales · {{league}} {{season}} al {{date}}.",
+      "versionAria": "Versión {{version}}",
+      "noCheck": "Las versiones nuevas llegan solas con la tienda de apps."
+    }
+  },
+  "en": {
+    "retry": "Try again",
+    "center": {
+      "eyebrow": "PRO center",
+      "noName": "Your account",
+      "syncAccount": "PRO on your account",
+      "syncDevice": "PRO on this phone",
+      "installed": "Installed",
+      "install": "Install",
+      "permission": {
+        "granted": "Alerts allowed",
+        "denied": "Alerts blocked",
+        "default": "Alerts off",
+        "needs-install": "Alerts: install the app",
+        "unsupported": "No alerts here"
+      },
+      "withAlert_one": "with alert",
+      "withAlert_other": "with alerts"
+    },
+    "team": {
+      "title": "My team",
+      "order": "In standings order",
+      "pick": "Pick your team",
+      "yours": "{{team}}, your team",
+      "none": "Pick your team",
+      "noneHint": "Tap a logo to see its record, streak and next game here.",
+      "error": "We couldn't load the standings. Try again in a moment.",
+      "aria": "Your team: {{team}}, {{record}}, number {{rank}}",
+      "favorite": "Favorite",
+      "unfavorite": "Remove {{team}} as favorite",
+      "runs": "{{scored}} RS · {{allowed}} RA",
+      "rank": "Place",
+      "rankValue": "#{{n}}",
+      "gb": "GB",
+      "diff": "Diff",
+      "streak": "Streak",
+      "split": {
+        "home": "Home",
+        "away": "Away",
+        "expected": "Exp."
+      },
+      "expectedNote": "Exp.: the record its runs ({{scored}} RS, {{allowed}} RA) give with the Pythagorean formula.",
+      "last10": "Last 10",
+      "lastGame_one": "Last: {{result}} {{score}} {{where}} {{team}} · {{count}} of 10",
+      "lastGame_other": "Last: {{result}} {{score}} {{where}} {{team}} · {{count}} of 10",
+      "noGames": "Hasn't played in this phase yet.",
+      "next": "Next",
+      "vs": "vs",
+      "at": "at",
+      "atHome": "At home",
+      "away": "Away",
+      "choose": "Pick {{team}} as your team",
+      "splitLong": {
+        "home": "Home record",
+        "away": "Road record",
+        "expected": "Expected record"
+      }
+    },
+    "alerts": {
+      "title": "My alerts",
+      "limit": "Up to 30 games",
+      "state": {
+        "granted": {
+          "title": "Alerts allowed",
+          "text": "On this phone. We alert you 10 minutes before and when each game with a bell starts, even with the app closed."
+        },
+        "denied": {
+          "title": "Alerts blocked",
+          "text": "They're blocked for El Play in the phone's settings. Turn them on and come back here."
+        },
+        "default": {
+          "title": "Alerts off",
+          "text": "Allow alerts and we tell you 10 minutes before and when each game with a bell starts, even with the app closed."
+        },
+        "needs-install": {
+          "title": "Install El Play for alerts",
+          "text": "On iPhone, alerts only work with El Play installed on your home screen."
+        },
+        "unsupported": {
+          "title": "No alerts here",
+          "text": "Alerts arrive in the phone app."
+        }
+      },
+      "allow": "Allow alerts",
+      "test": "Test alert",
+      "testBody": "This is how a game alert looks.",
+      "testSent": "Done: we sent you a test alert.",
+      "testFailed": "The phone didn't show the test alert.",
+      "check": "Check permission",
+      "checking": "Checking…",
+      "checkHint": "El Play checks it every time you come back to the app.",
+      "checked": {
+        "granted": "Checked now: still allowed.",
+        "denied": "Checked now: still blocked.",
+        "other": "Checked now: you haven't allowed them yet."
+      },
+      "howToUnblock": "In the browser: tap the lock or «⋮» next to the address › Site settings › Notifications › Allow.",
+      "preview": "How it looks",
+      "before": "today, 10 min before",
+      "now": "now",
+      "on": "With alert",
+      "off": "No alert",
+      "tapToAdd": "Tap to get an alert",
+      "count_one": "{{count}} game",
+      "count_other": "{{count}} games",
+      "noneOn": "No games with alerts. Flip the switch on one below.",
+      "noGames": "No upcoming games in the next few days.",
+      "today": "Today",
+      "at": "at",
+      "add": "Alert me for this game",
+      "remove": "Remove the alert for this game",
+      "rowOn": "Alert for {{away}} at {{home}}, {{day}} {{time}}: on",
+      "rowOff": "Alert for {{away}} at {{home}}, {{day}} {{time}}: off",
+      "howToEnable": "Open settings",
+      "howToUnblockIos": "On iPhone: Settings › El Play › Notifications › Allow Notifications.",
+      "howToUnblockAndroid": "On Android: Settings › Apps › El Play › Notifications › On.",
+      "follow": {
+        "title": "Follow on the lock screen",
+        "app": "In the app",
+        "hint": "When a game starts, the score can go to the lock screen, the Dynamic Island or a pinned notification.",
+        "auto": "Automatic with my team",
+        "autoHint": "Starts on its own with your favorite team's games.",
+        "autoTeam": "Starts on its own with {{team}}'s games.",
+        "ask": "Ask",
+        "askHint": "Asks you when a game with an alert starts.",
+        "never": "Never",
+        "neverHint": "Alerts only: the score doesn't leave the app."
+      }
+    },
+    "prefs": {
+      "title": "PRO preferences",
+      "density": "Table density",
+      "comfortable": "Comfortable",
+      "compact": "Compact",
+      "previewCaption": "Preview of a table with {{rows}} px rows",
+      "team": "Team",
+      "diff": "Diff",
+      "columns": "Default columns",
+      "columnsHint": "The rest are one tap away in each table.",
+      "hitting": "Hitting",
+      "pitching": "Pitching",
+      "columnName": {
+        "avg": "batting average",
+        "obp": "on-base percentage",
+        "slg": "slugging",
+        "ops": "on-base plus slugging",
+        "iso": "isolated power",
+        "babip": "batting average on balls in play",
+        "kPct": "strikeouts per plate appearance",
+        "bbPct": "walks per plate appearance",
+        "era": "earned run average",
+        "whip": "walks and hits per inning",
+        "k9": "strikeouts per 9 innings",
+        "bb9": "walks per 9 innings",
+        "kBb": "strikeouts per walk",
+        "fip": "fielding independent pitching"
+      },
+      "animation": "Animation level",
+      "cine": "Cinema",
+      "animationHint": {
+        "smart": "Big plays: every play in your team's games; in the rest, home runs, strikeouts, inning ends, no-hit alerts and wins.",
+        "all": "All: an animation for every play of any game, with the batted ball flying to its real spot.",
+        "cine": "Cinema: every play, 30% longer and with its data on top (photo, pitch, win probability and leverage).",
+        "off": "Off: nothing moves; the score changes and each piece fades in."
+      },
+      "reduced": "If your phone has «reduce motion» on, everything stays still.",
+      "reducedOn": "Your phone has «reduce motion» on: everything stays still, with fades.",
+      "showAnimations": "See the animations in action"
+    },
+    "glossary": {
+      "section": "PRO glossary",
+      "title": "What each stat measures",
+      "count_one": "{{count}} stat",
+      "count_other": "{{count}} stats",
+      "placeholder": "Search a stat: OPS, FIP, BABIP…",
+      "groups": "Stat group",
+      "leader": "Leader:",
+      "league": "League {{value}}",
+      "noLeader": "Nobody qualifies for this stat yet.",
+      "fipConstant": "league constant",
+      "barAria": "{{leader}} {{value}}; league average {{league}}; {{scale}}",
+      "scale": "scale from {{zero}} to {{top}}",
+      "scaleLower": "lower is better: the scale is reversed, {{top}} on the left to {{zero}} on the right",
+      "error": "We couldn't load the glossary leaders.",
+      "noteBar": "The longest bar is always the best: for «lower is better» stats the scale is reversed.",
+      "noteCurrent": "Leaders of the {{season}} season.",
+      "notePrevious_one": "Leaders of the full {{season}} season: {{current}} has {{count}} game per team.",
+      "notePrevious_other": "Leaders of the full {{season}} season: {{current}} has {{count}} games per team.",
+      "noteQualified": "Qualified with {{pa}}+ PA or {{ip}}+ IP.",
+      "noteFip": "FIP uses the {{season}} LIDOM constant ({{fip}}).",
+      "metrics": {
+        "ops": {
+          "term": "OPS",
+          "name": "On-base plus slugging",
+          "formula": "OPS = OBP + SLG"
+        },
+        "iso": {
+          "term": "ISO",
+          "name": "Isolated power",
+          "formula": "ISO = SLG − AVG"
+        },
+        "babip": {
+          "term": "BABIP",
+          "name": "Batting average on balls in play",
+          "formula": "BABIP = (H − HR) / (AB − K − HR + SF)"
+        },
+        "kPct": {
+          "term": "K%",
+          "name": "Strikeouts per plate appearance",
+          "formula": "K% = K / PA"
+        },
+        "bbPct": {
+          "term": "BB%",
+          "name": "Walks per plate appearance",
+          "formula": "BB% = BB / PA"
+        },
+        "era": {
+          "term": "ERA",
+          "name": "Earned run average",
+          "formula": "ERA = ER × 9 / IP"
+        },
+        "fip": {
+          "term": "FIP",
+          "name": "ERA from what only the pitcher controls (strikeouts, walks and home runs)",
+          "formula": "FIP = (13·HR + 3·(BB + HBP) − 2·K) / IP + {{fip}}"
+        },
+        "whip": {
+          "term": "WHIP",
+          "name": "Walks and hits per inning",
+          "formula": "WHIP = (BB + H) / IP"
+        },
+        "k9": {
+          "term": "K/9",
+          "name": "Strikeouts per 9 innings",
+          "formula": "K/9 = K × 9 / IP"
+        },
+        "kBb": {
+          "term": "K/BB",
+          "name": "Strikeouts per walk",
+          "formula": "K/BB = K / BB"
+        }
+      }
+    },
+    "league": {
+      "title": "League",
+      "change": "League: {{league}}. {{state}}. Change league",
+      "regular": "Regular season until {{date}}",
+      "break": "Break: postseason starts {{date}}",
+      "post": "Postseason until {{date}}",
+      "pre_one": "Starts {{date}} (in {{count}} day)",
+      "pre_other": "Starts {{date}} (in {{count}} days)",
+      "off": "Ended {{date}}",
+      "games": "{{live}} live · {{today}} today"
+    },
+    "moves": {
+      "title": "League transactions",
+      "error": "We couldn't load the transactions.",
+      "ofAll_one": "transaction by the 6 teams",
+      "ofAll_other": "transactions by the 6 teams",
+      "ofTeam_one": "transaction by {{team}}",
+      "ofTeam_other": "transactions by {{team}}",
+      "filter": "Filter transactions",
+      "all": "All",
+      "only": "Only {{team}}",
+      "none": "No transactions these days.",
+      "seeAll_one": "See the transaction",
+      "seeAll_other": "See all {{count}} transactions",
+      "sheet_one": "{{count}} transaction",
+      "sheet_other": "{{count}} transactions",
+      "source": "Source: official data (the league teams' transactions of the last 30 days).",
+      "kind": {
+        "assigned": "Assigned",
+        "activated": "Activated",
+        "status": "Status change",
+        "signed": "Signed",
+        "released": "Released",
+        "trade": "Trade",
+        "designated": "Designated",
+        "optioned": "Optioned",
+        "recalled": "Recalled"
+      },
+      "short": {
+        "LHP": "LHP",
+        "RHP": "RHP",
+        "P": "P",
+        "C": "C",
+        "1B": "1B",
+        "2B": "2B",
+        "3B": "3B",
+        "SS": "SS",
+        "LF": "LF",
+        "CF": "CF",
+        "RF": "RF",
+        "OF": "OF",
+        "IF": "IF",
+        "DH": "DH",
+        "UT": "UT"
+      },
+      "position": {
+        "LHP": "Left-handed pitcher",
+        "RHP": "Right-handed pitcher",
+        "P": "Pitcher",
+        "C": "Catcher",
+        "1B": "First base",
+        "2B": "Second base",
+        "3B": "Third base",
+        "SS": "Shortstop",
+        "LF": "Left field",
+        "CF": "Center field",
+        "RF": "Right field",
+        "OF": "Outfielder",
+        "IF": "Infielder",
+        "DH": "Designated hitter",
+        "UT": "Utility"
+      }
+    },
+    "history": {
+      "title": "League history",
+      "since": "since {{year}}",
+      "titles": "Championships",
+      "titlesAria": "Championships by team since {{year}}",
+      "latest": "Latest champions",
+      "series": "Won the final {{wins}}-{{losses}} over {{team}}",
+      "against": "In the final vs {{team}}",
+      "awards": "{{season}} awards",
+      "award": {
+        "mvp": "Most valuable player",
+        "pitcher": "Pitcher of the year",
+        "rookie": "Rookie of the year",
+        "manager": "Manager of the year",
+        "finalMvp": "Final MVP"
+      },
+      "seeAll_one": "See the champion",
+      "seeAll_other": "See all {{count}} champions",
+      "sheet": "All champions",
+      "note": "The official data has the champions since {{year}} and the awards since 2007; earlier seasons are not available.",
+      "missing": "No official data: {{seasons}}.",
+      "none": "There's no history data for this league yet.",
+      "error": "We couldn't load the league history."
+    },
+    "about": {
+      "title": "About",
+      "version": "Version",
+      "published": "Published",
+      "check": "Check for updates",
+      "checkingButton": "Checking…",
+      "checking": "Looking for the published version…",
+      "current": "You're up to date: {{version}} is the published version.",
+      "updating": "There is a new version: updating…",
+      "failed": "Couldn't check right now. Try again online.",
+      "auto": "El Play updates itself; you can force it here.",
+      "account": "Your account",
+      "signOut": "Sign out",
+      "data": "Public baseball data services",
+      "dataHint": "Scores, plays and stats of {{league}}",
+      "footer": "Official data · {{league}} {{season}} as of {{date}}.",
+      "versionAria": "Version {{version}}",
+      "noCheck": "New versions arrive on their own through the app store."
+    }
+  }
 }

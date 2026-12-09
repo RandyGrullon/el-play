@@ -82,7 +82,7 @@ export const KitDemo: React.FC<{ game: GameDetail }> = ({ game }) => {
             {/* El esbozo del juego en vivo con este juego (para verlo aunque no haya uno en vivo) */}
             <ProLive game={game} onOpenZone={() => undefined} />
             <ScreenTitle eyebrow="Banco de pruebas" title="Kit PRO" actions={<GlossaryButton title="Tabla" entries={[{ term: 'PCT', name: 'Porcentaje de victorias', formula: 'PCT = G / (G + P)' }, { term: 'EFE', name: 'Efectividad', lowerIsBetter: true }]} />} />
-            <ModuleHeader title="Encabezado de módulo" aside="por turno · MLB" />
+            <ModuleHeader title="Encabezado de módulo" aside="por turno" />
             <View style={{ flexDirection: 'row', gap: 8 }}>
                 <StatTile gradient countTo={3} label="Juegos hoy" style={{ flex: 1, flexBasis: 0 }} />
                 <StatTile value="0" tone="live" label="En vivo" style={{ flex: 1, flexBasis: 0 }} />
