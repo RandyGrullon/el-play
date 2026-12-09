@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { RotateCcw } from 'lucide-react';
@@ -9,6 +9,8 @@ import { PlayerPhoto } from '../ui/PlayerPhoto';
 import { HomeRunFlight, homeRunFlightMs } from './HomeRunFlight';
 import { legsOf, runnerPaths, walkPaths, type RunnerPath } from '../../lib/runners';
 import { surname } from '../../lib/format';
+import { parkFor } from '../../lib/flight';
+import { MAP_BASES, MAP_HOME, ballTrack, battedOf, fielderFor, mapField, outPlan, type MapPoint } from '../../lib/sprayMap';
 
 // Animaciones de jugada en el juego en vivo: fin de entrada, ponche, hit, doble, triple, jonrón, base por bolas, robo,
 // cambio de lanzador y cambio en el marcador, más la victoria (o el dejado en el terreno) al terminar el juego y el
@@ -84,8 +86,15 @@ const bigSize = (word: string) => {
     return longest <= 4 ? 74 : longest <= 6 ? 54 : longest <= 8 ? 44 : longest <= 10 ? 32 : 28;
 };
 
+// Hit u out con el batazo marcado: la bola sale a los 420 ms (ya entró la tarjeta) y el fildeador reacciona a los 150
+const BALL_START = 420;
+const REACT = 150;
+// En el hit la bola le gana al fildeador; en el out llega justo a agarrarla
+const HIT_LATE = 240;
+
 /** Puntos del diamante (cuadro de 100) que recorre un corredor; anotar es volver a home */
-const routeOf = (path: Pick<RunnerPath, 'from' | 'to'>) => Array.from({ length: path.to - path.from + 1 }, (_, k) => BASES[(path.from + k) % 4]);
+const routeOf = (path: Pick<RunnerPath, 'from' | 'to'>, bases: [number, number][] = BASES) =>
+    Array.from({ length: path.to - path.from + 1 }, (_, k) => bases[(path.from + k) % 4]);
 
 const reducedMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 const lastName = surname;
@@ -144,6 +153,15 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void;
     const runLegs = Math.max(0, ...hitPaths.map(legsOf));
     // Cambio en el marcador: de qué lado anotaron
     const leadSide = event.team.id === event.home.id ? 'home' : 'away';
+    // Hit u out con el punto que marcó MLB: el parque visto desde arriba, la bola va a ese punto, el fildeador más
+    // cercano corre por ella y el out se marca donde se hizo (sin el punto queda el diamante de siempre)
+    const batted = useMemo(() => ((runner && kind !== 'walk') || (kind === 'out' && event.out) ? battedOf(atBat) : null), [atBat, kind, runner, event.out]);
+    const plan = batted && kind === 'out' && event.out ? outPlan(event.out.variant, batted.at) : null;
+    const fielder = batted ? fielderFor(batted.land) : null;
+    const field = useMemo(() => (batted ? mapField(parkFor(event.venue)) : null), [batted, event.venue]);
+    const bases: [number, number][] = batted ? MAP_BASES : BASES;
+    // Lo que dura el out con el punto: el batazo, los tiros y (en el sacrificio) el corredor que entra
+    const outMs = batted && plan ? batted.ms + plan.throws.length * LEG_MS + (plan.runner ? 600 : 0) : 0;
 
     useEffect(() => {
         const node = root.current;
@@ -159,6 +177,29 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void;
         const timers: number[] = [];
         let raf = 0;
         let closed = false;
+
+        // La bola de home al punto marcado (y en el out, los tiros a las bases), todo en una sola animación: la sombra
+        // va por el piso y la bola encima, subiendo y creciendo con la altura. El fildeador sale a buscarla.
+        const playBall = (delay: number, throws: MapPoint[], late: number) => {
+            if (!batted || !fielder) return;
+            const [hx, hy] = MAP_HOME;
+            const [fx, fy] = fielder;
+            const [lx, ly] = batted.at;
+            const end = throws.length ? throws[throws.length - 1] : batted.at;
+            if (reduce) {
+                q('.pa-ball')?.setAttribute('transform', `translate(${end[0] - hx} ${end[1] - hy})`);
+                q('.pa-shadow')?.setAttribute('transform', `translate(${end[0] - hx} ${end[1] - hy})`);
+                q('.pa-fielder')?.setAttribute('transform', `translate(${lx - fx} ${ly - fy})`);
+                q('.pa-land')?.setAttribute('opacity', '1');
+                return;
+            }
+            const { total, keys } = ballTrack(batted, throws, LEG_MS);
+            anim(q('.pa-ball'), keys.map((key) => ({ transform: `translate(${key.x - hx}px, ${key.y - hy}px) scale(${key.scale})`, offset: key.at })), { duration: total, delay, easing: 'linear' });
+            anim(q('.pa-shadow'), keys.map((key) => ({ transform: `translate(${key.sx - hx}px, ${key.sy - hy}px)`, opacity: key.shadow, offset: key.at })), { duration: total, delay, easing: 'linear' });
+            const run = Math.max(200, batted.ms - REACT + late);
+            anim(q('.pa-fielder'), [{ transform: 'none' }, { transform: `translate(${lx - fx}px, ${ly - fy}px)` }], { duration: run, delay: delay + REACT, easing: 'cubic-bezier(.3,.1,.4,1)' });
+            anim(q('.pa-land'), [{ opacity: 0, transform: 'scale(.3)' }, { opacity: 1, transform: 'scale(1.25)', offset: 0.5 }, { opacity: 1, transform: 'none' }], { duration: 320, delay: delay + batted.ms });
+        };
 
         // Repetición: la etiqueta baja un poco después de que entra la jugada
         anim(q('.pa-replay'), [{ transform: 'translateY(-8px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 300, delay: 180 });
@@ -181,8 +222,10 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void;
                 if (scoreNode && event.runs) scoreNode.textContent = String(Math.min(event.runs.after, event.runs.before + runs));
                 anim(scoreNode, [{ transform: 'scale(1.5)' }, { transform: 'none' }], { duration: 320, easing: 'cubic-bezier(.3,1.6,.5,1)' });
             };
+            // La bola va a donde la marcó MLB; el fildeador llega tarde (por eso es hit)
+            if (batted) playBall(BALL_START, [], HIT_LATE);
             hitPaths.forEach((path, index) => {
-                const route = routeOf(path);
+                const route = routeOf(path, bases);
                 const [x0, y0] = route[0];
                 const node = q(`.pa-run-${index}`);
                 const legs = legsOf(path);
@@ -269,6 +312,25 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void;
             anim(q('.pa-logo'), [{ transform: 'translateX(-140%)' }, { transform: 'none' }], { duration: 420, delay: 600 });
             anim(q('.pa-label'), [{ opacity: 0, letterSpacing: '0.5em' }, { opacity: 1, letterSpacing: '0.08em' }], { duration: 420, delay: 700 });
             anim(q('.pa-sub'), [{ opacity: 0 }, { opacity: 0.85 }], { duration: 300, delay: 950 });
+        } else if (kind === 'out' && event.out && batted && plan) {
+            anim(q('.pa-outcard'), [{ transform: 'translateX(-115%) skewX(8deg)', opacity: 0 }, { transform: 'translateX(3%) skewX(-2deg)', opacity: 1, offset: 0.75 }, { transform: 'none', opacity: 1 }], { duration: 420 });
+            anim(q('.pa-logo'), [{ transform: 'scale(0)' }, { transform: 'scale(1.15)', offset: 0.7 }, { transform: 'none' }], { duration: 460, delay: 180 });
+            // La bola al punto real, el fildeador llega justo y después los tiros a las bases del out
+            playBall(320, plan.throws, 0);
+            // Cada out donde se hizo: el atrapado en el punto o el tiro que llega a su base
+            plan.outsAt.forEach((_, index) => {
+                const at = 320 + batted.ms + (plan.throws.length ? (index + 1) * LEG_MS : 0);
+                if (reduce) q(`.pa-mark-${index}`)?.setAttribute('opacity', '1');
+                else anim(q(`.pa-mark-${index}`), [{ transform: 'scale(0)', opacity: 0 }, { transform: 'scale(1.3)', opacity: 1, offset: 0.6 }, { transform: 'none', opacity: 1 }], { duration: 300, delay: at });
+            });
+            // Sacrificio: con la bola atrapada, el de tercera pisa y entra
+            if (plan.runner) {
+                const [[x0, y0], [x1, y1]] = plan.runner;
+                anim(q('.pa-runner'), [{ transform: 'none' }, { transform: `translate(${x1 - x0}px, ${y1 - y0}px)` }], { duration: 520, delay: 320 + batted.ms + 80 });
+            }
+            all('.pa-big span span').forEach((span, index) => anim(span, [{ transform: 'scale(2)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 260, delay: 320 + outMs + index * 50, easing: 'cubic-bezier(.3,1.5,.5,1)' }));
+            all('.pa-out-dot.on').forEach((dot, index) => anim(dot, [{ transform: 'scale(.3)' }, { transform: 'scale(1.3)', offset: 0.6 }, { transform: 'none' }], { duration: 320, delay: 380 + outMs + index * 80 }));
+            anim(q('.pa-sub'), [{ opacity: 0 }, { opacity: 0.9 }], { duration: 260, delay: 420 + outMs });
         } else if (kind === 'out' && event.out) {
             const path = OUT_PATHS[event.out.variant];
             anim(q('.pa-outcard'), [{ transform: 'translateX(-115%) skewX(8deg)', opacity: 0 }, { transform: 'translateX(3%) skewX(-2deg)', opacity: 1, offset: 0.75 }, { transform: 'none', opacity: 1 }], { duration: 420 });
@@ -398,11 +460,13 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void;
         node.addEventListener('click', close);
         const hold =
             kind === 'out' && event.out
-                ? HOLD.out + (OUT_PATHS[event.out.variant].legs.length - 1) * LEG_MS
+                ? batted && plan
+                    ? Math.max(HOLD.out, 320 + outMs + 1500)
+                    : HOLD.out + (OUT_PATHS[event.out.variant].legs.length - 1) * LEG_MS
                 : flight !== null
                   ? landAt + 2900
                   : hitPaths.length
-                    ? Math.max(HOLD[kind], RUN_START + runLegs * RUN_LEG + 1300)
+                    ? Math.max(HOLD[kind], RUN_START + runLegs * RUN_LEG + 1300, batted ? BALL_START + batted.ms + HIT_LATE + 1100 : 0)
                     : kind === 'abs' && event.abs?.phase === 'checking'
                       ? 2600
                       : HOLD[kind];
@@ -435,18 +499,75 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void;
         </div>
     );
 
+    // Para el lector de pantalla: «320 pies por el center»
+    const mapLabel = batted ? `${t('anim.feet', { ft: Math.round(batted.dist) })} ${t(batted.deg < -15 ? 'anim.toLeft' : batted.deg > 15 ? 'anim.toRight' : 'anim.toCenter')}` : undefined;
+
+    /** El parque desde arriba (cuadro de 100): la bola con su sombra, el fildeador, el punto marcado y lo de cada jugada */
+    const fieldMap = (children: React.ReactNode, label?: string) => {
+        if (!batted || !field || !fielder) return null;
+        const [hx, hy] = MAP_HOME;
+        const [lx, ly] = batted.at;
+        return (
+            <svg viewBox="0 0 100 100" className="pa-map relative h-[124px] w-[124px] overflow-visible" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+                <polygon points={field.fair} fill="currentColor" fillOpacity={0.13} />
+                <polygon points={field.dirt} fill="currentColor" fillOpacity={0.16} />
+                <polygon points={field.grass} fill="currentColor" fillOpacity={0.1} />
+                {field.lines.map(([x, y], index) => (
+                    <line key={index} x1={hx} y1={hy} x2={x} y2={y} stroke="currentColor" strokeOpacity={0.5} strokeWidth={1} />
+                ))}
+                <path d={field.fence} fill="none" stroke="currentColor" strokeOpacity={0.75} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                <circle cx={field.mound[0]} cy={field.mound[1]} r={1.8} fill="currentColor" fillOpacity={0.35} />
+                {MAP_BASES.slice(1).map(([x, y], index) => (
+                    <rect key={index} className={`pa-base-${index + 1}`} x={x - 3.5} y={y - 3.5} width={7} height={7} transform={`rotate(45 ${x} ${y})`} fill="currentColor" fillOpacity={0.3} />
+                ))}
+                <path d={`M${hx - 2.6} ${hy - 1.6} H${hx + 2.6} V${hy + 0.6} L${hx} ${hy + 2.6} L${hx - 2.6} ${hy + 0.6} Z`} fill="currentColor" />
+                {/* El punto que marcó MLB (y, si fue por el aire, cuántos pies) */}
+                <g className="pa-land" opacity={0} style={{ transformBox: 'fill-box', transformOrigin: 'center' }}>
+                    <circle cx={lx} cy={ly} r={5.5} fill="none" stroke="currentColor" strokeWidth={1.4} />
+                    {!batted.ground && (
+                        <text x={Math.min(88, Math.max(12, lx))} y={ly - 8} textAnchor="middle" fontSize={7.5} fontWeight={800} fill="currentColor" className="tabular-nums">
+                            {t('anim.feet', { ft: Math.round(batted.dist) })}
+                        </text>
+                    )}
+                </g>
+                <circle className="pa-fielder" cx={fielder[0]} cy={fielder[1]} r={3.4} fill={rival.color} stroke="#fff" strokeWidth={1.2} />
+                {children}
+                <ellipse className="pa-shadow" cx={hx} cy={hy} rx={2.6} ry={1.3} fill="#000" opacity={0} />
+                <circle className="pa-ball" cx={hx} cy={hy} r={3} fill="#fff" stroke={second} strokeWidth={1.2} style={{ transformOrigin: `${hx}px ${hy}px`, transformBox: 'view-box' }} />
+            </svg>
+        );
+    };
+
     let body: React.ReactNode;
     if (runner) {
         const word = kind === 'walk' ? t(`anim.walk_${event.walk ?? 'bb'}`) : t(`anim.${kind}`);
+        // Las carreras que entran: el total en el diamante y un «+1» que salta en home
+        const rbiMarks = (total: [number, number, number], plus: [number, number, number]) => (
+            <>
+                <text className="pa-rbi-n" x={total[0]} y={total[1]} textAnchor="middle" fontSize={total[2]} fontWeight={800} fill="currentColor" opacity={scored > 0 ? 1 : 0} style={{ fontFamily: "'Barlow Condensed', 'Outfit', sans-serif", transformBox: 'fill-box', transformOrigin: 'center' }}>
+                    {scored > 0 ? '+0' : ''}
+                </text>
+                <text className="pa-plus" x={plus[0]} y={plus[1]} textAnchor="middle" fontSize={plus[2]} fontWeight={900} fill="currentColor" opacity={0}>
+                    +1
+                </text>
+            </>
+        );
         body = (
-            <div className="pa-hitcard" style={style}>
+            <div className={`pa-hitcard${batted ? ' pa-mapcard' : ''}`} style={style}>
                 <div className="pa-stripes" />
                 <Logo src={team.logo} className="pa-logo" />
                 <div className="relative min-w-0">
                     <div className="pa-kicker">
                         {team.abbrev} · {atBat?.batter.name}
                     </div>
-                    {kind === 'walk' ? big(word) : <div className="pa-big flex text-[74px]">{letters(word)}</div>}
+                    {kind === 'walk' ? (
+                        big(word)
+                    ) : (
+                        // Con el mapa la palabra tiene menos ancho: más chica mientras más larga («HIT», «DOBLE», «TRIPLE»)
+                        <div className="pa-big flex" style={{ fontSize: batted ? (word.length <= 3 ? 64 : word.length <= 5 ? 50 : word.length <= 6 ? 44 : 38) : 74 }}>
+                            {letters(word)}
+                        </div>
+                    )}
                     <div className="pa-sub flex flex-wrap items-center gap-x-2">
                         <span>
                             {rbi > 0
@@ -462,22 +583,29 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void;
                         )}
                     </div>
                 </div>
-                <svg viewBox="0 0 100 100" className="relative h-[92px] w-[92px] overflow-visible" aria-label={rbi > 0 ? t('anim.drivesIn', { count: rbi }) : undefined} role={rbi > 0 ? 'img' : undefined} aria-hidden={rbi > 0 ? undefined : true}>
-                    <path d="M50 88 L86 52 L50 16 L14 52 Z" fill="none" stroke="currentColor" strokeOpacity={0.45} strokeWidth={3} />
-                    {BASES.slice(1).map(([x, y], index) => (
-                        <rect key={index} className={`pa-base-${index + 1}`} x={x - 8} y={y - 8} width={16} height={16} transform={`rotate(45 ${x} ${y})`} fill="currentColor" fillOpacity={0.25} />
-                    ))}
-                    {/* Carreras que entran: el total en el centro del diamante y un «+1» que salta en home */}
-                    <text className="pa-rbi-n" x={50} y={60} textAnchor="middle" fontSize={26} fontWeight={800} fill="currentColor" opacity={scored > 0 ? 1 : 0} style={{ fontFamily: "'Barlow Condensed', 'Outfit', sans-serif", transformBox: 'fill-box', transformOrigin: 'center' }}>
-                        {scored > 0 ? '+0' : ''}
-                    </text>
-                    <text className="pa-plus" x={50} y={80} textAnchor="middle" fontSize={15} fontWeight={900} fill="currentColor" opacity={0}>
-                        +1
-                    </text>
-                    {hitPaths.map((path, index) => (
-                        <circle key={index} className={`pa-run-${index}`} cx={BASES[path.from][0]} cy={BASES[path.from][1]} r={path.batter ? 7 : 6} fill="#fff" stroke={second} strokeWidth={2} />
-                    ))}
-                </svg>
+                {batted ? (
+                    fieldMap(
+                        <>
+                            {rbiMarks([50, 78, 15], [50, 86, 10])}
+                            {hitPaths.map((path, index) => (
+                                <circle key={index} className={`pa-run-${index}`} cx={MAP_BASES[path.from][0]} cy={MAP_BASES[path.from][1]} r={path.batter ? 4.4 : 3.9} fill="#fff" stroke={second} strokeWidth={1.4} />
+                            ))}
+                        </>,
+                        [rbi > 0 ? t('anim.drivesIn', { count: rbi }) : null, mapLabel].filter(Boolean).join(' · ')
+                    )
+                ) : (
+                    <svg viewBox="0 0 100 100" className="relative h-[92px] w-[92px] overflow-visible" aria-label={rbi > 0 ? t('anim.drivesIn', { count: rbi }) : undefined} role={rbi > 0 ? 'img' : undefined} aria-hidden={rbi > 0 ? undefined : true}>
+                        <path d="M50 88 L86 52 L50 16 L14 52 Z" fill="none" stroke="currentColor" strokeOpacity={0.45} strokeWidth={3} />
+                        {BASES.slice(1).map(([x, y], index) => (
+                            <rect key={index} className={`pa-base-${index + 1}`} x={x - 8} y={y - 8} width={16} height={16} transform={`rotate(45 ${x} ${y})`} fill="currentColor" fillOpacity={0.25} />
+                        ))}
+                        {/* Carreras que entran: el total en el centro del diamante y un «+1» que salta en home */}
+                        {rbiMarks([50, 60, 26], [50, 80, 15])}
+                        {hitPaths.map((path, index) => (
+                            <circle key={index} className={`pa-run-${index}`} cx={BASES[path.from][0]} cy={BASES[path.from][1]} r={path.batter ? 7 : 6} fill="#fff" stroke={second} strokeWidth={2} />
+                        ))}
+                    </svg>
+                )}
             </div>
         );
     } else if (kind === 'steal' && event.steal) {
@@ -566,8 +694,15 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void;
         const { variant, outs } = event.out;
         const path = OUT_PATHS[variant];
         const word = variant === 'dp' ? t('anim.doublePlay') : variant === 'tp' ? t('anim.triplePlay') : t('anim.outWord');
+        // La X del out en su sitio (en el diamante de siempre, más grande)
+        const outMark = ([x, y]: [number, number], index: number, size = 13) => (
+            <g key={index} className={`pa-mark-${index}`} style={{ transformOrigin: `${x}px ${y}px` }} opacity={0}>
+                <circle cx={x} cy={y} r={size} fill="#fff" />
+                <path d={`M${x - size * 0.46} ${y - size * 0.46} L${x + size * 0.46} ${y + size * 0.46} M${x + size * 0.46} ${y - size * 0.46} L${x - size * 0.46} ${y + size * 0.46}`} stroke={team.color} strokeWidth={size * 0.35} strokeLinecap="round" />
+            </g>
+        );
         body = (
-            <div className="pa-outcard" style={style}>
+            <div className={`pa-outcard${batted && plan ? ' pa-mapcard' : ''}`} style={style}>
                 <div className="pa-stripes" />
                 <Logo src={team.logo} className="pa-logo" />
                 <div className="relative min-w-0">
@@ -591,24 +726,29 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void;
                         </span>
                     </div>
                 </div>
-                <svg viewBox="0 0 100 100" className="relative h-[92px] w-[92px] overflow-visible" aria-hidden="true">
-                    <path d="M50 88 L86 52 L50 16 L14 52 Z" fill="none" stroke="currentColor" strokeOpacity={0.45} strokeWidth={3} />
-                    {[
-                        [86, 52],
-                        [50, 16],
-                        [14, 52]
-                    ].map(([x, y]) => (
-                        <rect key={`${x}${y}`} x={x - 7} y={y - 7} width={14} height={14} transform={`rotate(45 ${x} ${y})`} fill="currentColor" fillOpacity={0.3} />
-                    ))}
-                    {path.runner && <circle className="pa-runner" cx={path.runner[0][0]} cy={path.runner[0][1]} r={6} fill="currentColor" />}
-                    {path.outsAt.map(([x, y], index) => (
-                        <g key={index} className={`pa-mark-${index}`} style={{ transformOrigin: `${x}px ${y}px` }} opacity={0}>
-                            <circle cx={x} cy={y} r={13} fill="#fff" />
-                            <path d={`M${x - 6} ${y - 6} L${x + 6} ${y + 6} M${x + 6} ${y - 6} L${x - 6} ${y + 6}`} stroke={team.color} strokeWidth={4.5} strokeLinecap="round" />
-                        </g>
-                    ))}
-                    <circle className="pa-ball" cx={50} cy={88} r={5} fill="#fff" stroke={second} strokeWidth={1.5} style={{ transformOrigin: '50px 88px', transformBox: 'view-box' }} />
-                </svg>
+                {batted && plan ? (
+                    fieldMap(
+                        <>
+                            {plan.runner && <circle className="pa-runner" cx={plan.runner[0][0]} cy={plan.runner[0][1]} r={3.9} fill="currentColor" />}
+                            {plan.outsAt.map((point, index) => outMark(point, index, 6.5))}
+                        </>,
+                        `${t(`anim.outType.${variant}`)} · ${mapLabel}`
+                    )
+                ) : (
+                    <svg viewBox="0 0 100 100" className="relative h-[92px] w-[92px] overflow-visible" aria-hidden="true">
+                        <path d="M50 88 L86 52 L50 16 L14 52 Z" fill="none" stroke="currentColor" strokeOpacity={0.45} strokeWidth={3} />
+                        {[
+                            [86, 52],
+                            [50, 16],
+                            [14, 52]
+                        ].map(([x, y]) => (
+                            <rect key={`${x}${y}`} x={x - 7} y={y - 7} width={14} height={14} transform={`rotate(45 ${x} ${y})`} fill="currentColor" fillOpacity={0.3} />
+                        ))}
+                        {path.runner && <circle className="pa-runner" cx={path.runner[0][0]} cy={path.runner[0][1]} r={6} fill="currentColor" />}
+                        {path.outsAt.map((point, index) => outMark(point, index))}
+                        <circle className="pa-ball" cx={50} cy={88} r={5} fill="#fff" stroke={second} strokeWidth={1.5} style={{ transformOrigin: '50px 88px', transformBox: 'view-box' }} />
+                    </svg>
+                )}
             </div>
         );
     } else if (kind === 'pinchHitter' || kind === 'pinchRunner' || kind === 'pitchingChange') {
