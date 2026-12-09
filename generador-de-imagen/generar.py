@@ -33,7 +33,7 @@ from datetime import datetime
 from pathlib import Path
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageDraw, ImageFilter
 except ImportError:
     sys.exit('Falta Pillow: córrelo con el Python de ComfyUI (python_embeded\\python.exe) o instala Pillow (pip install pillow)')
 
@@ -60,14 +60,29 @@ TEAMS = {
 PROMPT = """Professional sports media-day portrait photograph of the same man shown in image 1.
 Keep his exact identity: face shape, skin tone, eyes, nose, lips, ears, hairline, hair, facial hair and age must stay identical.
 He wears a {color} baseball jersey with {trim} trim and a {color} baseball cap {cap}.
+The cap and jersey are brand new: nothing from the cap or jersey in image 1 remains, and the old team logo from image 1 must not appear anywhere.
 Head and shoulders, facing the camera, neutral confident expression, centered, the whole head and cap inside the frame with clear space above the cap.
 Soft studio lighting, 85mm lens, sharp focus on the eyes, natural skin texture with pores.
 Plain dark studio background with a subtle {color} tint.
-Photorealistic photograph. No text, no letters, no numbers, no watermark, no sponsor patches, no logo on the jersey, no other logos."""
-CAP_LOGO = 'with the logo shown in image 2 embroidered on the front panel of the cap, exactly the same shapes and colors as image 2'
+Photorealistic photograph. No text, no letters, no numbers, no watermark, no sponsor patches, no logo on the jersey (no Nike swoosh or any brand mark), no other logos."""
+# El modelo tiende a dejar el logo de la gorra de la foto (el pajarito de los Orioles, la S de Seattle): se le pide
+# que la marca de la imagen 2 sea la única de la gorra
+CAP_LOGO = ('with only the logo shown in image 2 embroidered on the front panel of the cap, copied exactly with the same shapes '
+            'and colors as image 2; no other emblem, letter or symbol on the cap')
 CAP_PLAIN = 'with a plain front panel and no logo'
 NEGATIVE = ('cartoon, illustration, anime, 3d render, painting, plastic skin, airbrushed, different person, distorted face, '
-            'deformed logo, misspelled text, letters, watermark, extra fingers, cropped head')
+            'deformed logo, misspelled text, letters, watermark, extra fingers, cropped head, logo from another team, bird logo')
+
+# Lo que pone MLB cuando el pelotero no tiene foto (el home plate azul o la silueta gris), como huella dHash de 16×16.
+# Una foto que se parezca a una de estas no es del pelotero: queda sin retrato (no se inventan caras).
+GENERIC_PHOTOS = (
+    '00000000400910130c0f023f02bf003f02bf017f08ef04df017f00ffc0fc60f9',  # home plate (silo)
+    '00000000000180004001200300370c0f02bf003f00ff023f086f04df02bf00ff',  # home plate (milb)
+    '00b00f881e405a245a245e425c253a263c125a241c242d482c488e4e7d45cc24',  # silueta genérica (silo)
+    '22085e04bde062126809680968097821f019e808d008f40968097412b412b422',  # silueta genérica (milb)
+)
+GENERIC_BITS = 24   # de 256: hasta aquí se considera la misma imagen
+SAME_BITS = 10      # dos peloteros con la «misma» foto: es una imagen genérica nueva
 
 SIZE = 512          # lado del retrato final
 MAX_KB = 150
@@ -317,12 +332,52 @@ def load_team_photos():
         return {}
 
 
-def fetch_photo(player, team_photos, folder):
-    """Guarda la foto en PNG sobre fondo gris (las recortadas traen transparencia) y dice de dónde salió; None si no hay"""
+def photo_hash(image, size=16):
+    """Huella dHash: cada pixel más claro que el de su derecha (imagen en gris de 17×16)"""
+    gray = image.convert('L').resize((size + 1, size), Image.LANCZOS)
+    pixels = gray.load()
+    bits = 0
+    for y in range(size):
+        for x in range(size):
+            bits = (bits << 1) | (pixels[x, y] > pixels[x + 1, y])
+    return bits
+
+
+def distance(a, b):
+    return bin(a ^ b).count('1')
+
+
+def generic_photo(image, pid, seen):
+    """True si es la imagen de «sin foto» de MLB, o la misma foto que ya tenía otro pelotero (otra imagen genérica)"""
+    mark = photo_hash(image)
+    if any(distance(mark, int(known, 16)) <= GENERIC_BITS for known in GENERIC_PHOTOS):
+        return True
+    return any(other != pid and distance(mark, value) <= SAME_BITS for value, other in seen.items())
+
+
+def known_photos(folder):
+    """Huella → pelotero de las fotos ya bajadas (para notar una imagen genérica que se repite)"""
+    seen = {}
+    for png in folder.glob('*.png'):
+        try:
+            seen[photo_hash(Image.open(png))] = int(png.stem)
+        except (OSError, ValueError):
+            continue
+    return seen
+
+
+def fetch_photo(player, team_photos, folder, seen):
+    """Guarda la foto en PNG sobre fondo gris (las recortadas traen transparencia) y dice de dónde salió; None si no hay
+    (tampoco cuenta la imagen de «sin foto» de MLB: con ella el modelo se inventaría la cara)"""
     target = folder / f"{player['id']}.png"
     meta = folder / f"{player['id']}.json"
     if target.exists() and meta.exists():
-        return json.loads(meta.read_text(encoding='utf-8'))['fuente']
+        if not generic_photo(Image.open(target), player['id'], seen):
+            return json.loads(meta.read_text(encoding='utf-8'))['fuente']
+        # Bajada antes de saber reconocerla: fuera
+        target.unlink()
+        meta.unlink()
+        seen.pop(next((value for value, other in seen.items() if other == player['id']), None), None)
     candidates = []
     team = team_photos.get(str(player['teamId']), {}).get(name_key(player['name']))
     if team:
@@ -342,11 +397,34 @@ def fetch_photo(player, team_photos, folder):
         background = Image.new('RGBA', image.size, (118, 118, 118, 255))
         background.alpha_composite(image)
         photo = background.convert('RGB')
+        if generic_photo(photo, player['id'], seen):
+            continue
         photo.thumbnail((1024, 1024), Image.LANCZOS)
         photo.save(target)
+        seen[photo_hash(photo)] = player['id']
         meta.write_text(json.dumps({'fuente': source}), encoding='utf-8')
         return source
     return None
+
+
+def without_old_logo(pid, source, photos_dir, folder):
+    """La foto que va al modelo. En las de MLB (silo y milb) el frente de la gorra se desenfoca: si no, el modelo copia
+    el logo del equipo de Grandes Ligas (el pajarito de los Orioles, la S de Seattle, la NY de los Mets). La cara queda
+    igual: el logo va arriba del ala y los ojos bastante más abajo."""
+    photo = photos_dir / f'{pid}.png'
+    if source not in ('silo', 'milb'):
+        return photo
+    target = folder / f'{pid}.png'
+    if not target.exists() or target.stat().st_mtime < photo.stat().st_mtime:
+        image = Image.open(photo).convert('RGB')
+        width, height = image.size
+        box = (int(width * 0.30), int(height * 0.01), int(width * 0.70), int(height * 0.27))
+        region = image.crop(box).filter(ImageFilter.GaussianBlur(radius=width * 0.045))
+        mask = Image.new('L', (box[2] - box[0], box[3] - box[1]), 0)
+        ImageDraw.Draw(mask).ellipse((0, 0, mask.width - 1, mask.height - 1), fill=255)
+        image.paste(region, box[:2], mask.filter(ImageFilter.GaussianBlur(radius=width * 0.02)))
+        image.save(target)
+    return target
 
 
 def cap_reference(team_id, folder):
@@ -519,7 +597,8 @@ def main():
     FOTOS = (args.fotos or FOTOS).rstrip('/')
     base = Path(args.carpeta).resolve()
     photos_dir, refs_dir, out_dir = base / 'fuentes' / 'fotos', base / 'fuentes' / 'referencias', base / 'salida'
-    for folder in (photos_dir, refs_dir, out_dir):
+    plain_dir = base / 'fuentes' / 'sin-logo'
+    for folder in (photos_dir, refs_dir, out_dir, plain_dir):
         folder.mkdir(parents=True, exist_ok=True)
     manifest_path = out_dir / 'manifest.json'
     manifest = load_manifest(manifest_path)
@@ -562,6 +641,7 @@ def main():
     season, players = load_players(args.temporada)
     log(f'Temporada {season}: {len(players)} peloteros')
     team_photos = load_team_photos()
+    marks = known_photos(photos_dir)
     redo = args.rehacer | args.insignia
 
     # Qué toca: los marcados para rehacer, los de --solo, el piloto (el primero con foto de cada equipo) o todo lo que falte
@@ -581,7 +661,7 @@ def main():
         for player in players:
             if player['teamId'] in seen:
                 continue
-            if finished(player['id']) or fetch_photo(player, team_photos, photos_dir):
+            if finished(player['id']) or fetch_photo(player, team_photos, photos_dir, marks):
                 seen.add(player['teamId'])
                 if not finished(player['id']):
                     queue.append(player)
@@ -601,7 +681,7 @@ def main():
             entry = {'personId': pid, 'name': player['name'], 'teamId': team_id, 'season': previous.get('season') if pid in redo and previous.get('season') else season,
                      'file': f'{pid}.webp', 'status': 'ok', 'motor': 'comfyui', 'modelo': setup['unet'], 'intentos': previous.get('intentos', 0) + 1,
                      'logo': 'insignia' if pid in args.insignia else 'gorra', 'fuente': None, 'nota': ''}
-            source = fetch_photo(player, team_photos, photos_dir)
+            source = fetch_photo(player, team_photos, photos_dir, marks)
             if not source:
                 manifest[pid] = {**entry, 'status': 'sin-foto', 'file': None, 'intentos': previous.get('intentos', 0), 'logo': None, 'nota': 'no hay foto real: se queda con las iniciales'}
                 write_manifest(manifest_path, manifest)
@@ -610,7 +690,7 @@ def main():
             entry['fuente'] = source
             started = time.time()
             try:
-                photo = comfy.upload(photos_dir / f'{pid}.png', f'elplay-{pid}.png')
+                photo = comfy.upload(without_old_logo(pid, source, photos_dir, plain_dir), f'elplay-{pid}.png')
                 logo = None if pid in args.insignia else comfy.upload(cap_reference(team_id, refs_dir), f'elplay-gorra-{team_id}.png')
                 prompt = PROMPT.format(color=team['color'], trim=team['trim'], cap=CAP_PLAIN if pid in args.insignia else CAP_LOGO)
                 seed = (pid * 1009 + entry['intentos'] * 7919) % (2 ** 48)

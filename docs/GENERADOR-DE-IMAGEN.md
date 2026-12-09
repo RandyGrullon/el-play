@@ -34,7 +34,8 @@ Todo lo que se genera va a `avatares/` en la raíz del repositorio: fotos bajada
 | `qwen_image_vae.safetensors` | `models/vae` | Hugging Face `Comfy-Org/Qwen-Image_ComfyUI` |
 | `Qwen-Image-Edit-2509-Lightning-4steps-V1.0-bf16.safetensors` | `models/loras` | Hugging Face `lightx2v/Qwen-Image-Lightning` |
 
-- **Versión más nueva:** si sale una versión más nueva de Qwen-Image-Edit (por ejemplo 2511), ponla también. El script elige sola la más nueva.
+- **Versión más nueva:** si sale una versión más nueva de Qwen-Image-Edit (por ejemplo 2511), ponla también. El script elige sola la más nueva. La PC de la 5070 usa la 2511: `qwen_image_edit_2511_fp8mixed.safetensors` (de `Comfy-Org/Qwen-Image-Edit_ComfyUI`) con su LoRA `Qwen-Image-Edit-2511-Lightning-4steps-V1.0-bf16.safetensors` (de `lightx2v/Qwen-Image-Edit-2511-Lightning`), las dos Apache-2.0.
+- **Qwen-Image 2.1 no:** su licencia («Qwen Research») solo permite investigación y pruebas, no una app con anuncios.
 - **Licencia:** Qwen-Image-Edit es Apache-2.0 y se puede usar en una app comercial. Confirma la de la LoRA en su página.
 - **La LoRA Lightning** baja el trabajo a 4 pasos: es la diferencia entre unas horas y toda una noche.
 
@@ -121,7 +122,8 @@ Después avísale a Claude para que conecte la app.
 
 ## Reglas
 
-- **No se inventan caras.** Si un pelotero no tiene foto real, queda `sin-foto` y la app sigue con sus iniciales.
+- **No se inventan caras.** Si un pelotero no tiene foto real, queda `sin-foto` y la app sigue con sus iniciales. Cuando no hay foto, MLB manda una imagen genérica (el home plate azul o una silueta): el script la reconoce por su huella y no la usa (con ella el modelo se inventaba la cara).
+- **El logo viejo se tapa.** En las fotos de MLB el script desenfoca el frente de la gorra antes de mandarla a ComfyUI (en `avatares/fuentes/sin-logo/`). Si no, el modelo copia el logo del equipo de Grandes Ligas (el pajarito de los Orioles, la S de Seattle, la NY de los Mets) en vez del de la LIDOM.
 - **Misma persona.** Nada de embellecer, cambiar la edad o aclarar u oscurecer la piel. Si dudas de que sea él, **Rehacer** o **Rechazar**.
 - **Sin texto.** Nada de letras, nombres, números, patrocinadores ni logos de otras ligas en el retrato. Si la foto original trae otro uniforme, el modelo lo cambia por el del equipo LIDOM.
 - **Las fotos bajadas no salen de la PC.** Se quedan en `avatares/fuentes/`.
@@ -133,7 +135,7 @@ Después avísale a Claude para que conecte la app.
 |---|---|
 | `--solo 815908,623912` | Generar solo esos (aunque ya estén hechos) |
 | `--limite 20` | Parar después de 20 |
-| `--sin-lora --pasos 30` | Sin Lightning: varias veces más lento, a veces más fino; úsalo con `--solo` para los difíciles |
+| `--sin-lora --pasos 30` | Sin Lightning: en el piloto (2511, 5070) tardó unos 6,5 min por retrato contra 2 y no salió mejor (más fallos con el logo); úsalo solo con `--solo` para algún difícil |
 | `--tamano 896` | Imagen más pequeña si se queda sin memoria |
 | `--unet`, `--clip`, `--vae`, `--lora` | Elegir un archivo de modelo en vez del que escoge el script |
 | `--comfy http://127.0.0.1:8000` | Otra dirección de ComfyUI |
