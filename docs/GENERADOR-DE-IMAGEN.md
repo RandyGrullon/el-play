@@ -13,6 +13,8 @@ Los retratos reemplazan las fotos de terceros que usa la app hoy. Se guardan en 
 | Archivo | Para qué |
 |---|---|
 | `generador-de-imagen/generar.py` | Hace todo: baja la lista y las fotos, maneja ComfyUI, guarda los retratos y arma la página de revisión |
+| `generador-de-imagen/animar.py` | Fase 2: la versión animada (clip en bucle) de cada retrato bueno, con Wan 2.2 |
+| `generador-de-imagen/flujos/wan22-5b-imagen-a-video.json` | El flujo de la plantilla de ComfyUI «Wan 2.2 5B, imagen a video», exportado con Exportar (API) |
 | `generador-de-imagen/logos/{id}.svg` y `{id}.png` | El logo redondo de cada equipo (PNG de 1024 px, fondo transparente) |
 | `generador-de-imagen/logos/{id}-gorra.png` | Solo la marca que va en la gorra (la A, la T, EO, GC, la E y la L), sin el círculo de fondo |
 | `scripts/subir-avatares.js` | Sube los retratos a Supabase y borra los rechazados |
@@ -119,6 +121,47 @@ node scripts/subir-avatares.js
 - Sin `--dry`, sube solo los nuevos o los que cambiaron y borra los que rechazaste después de subirlos. Usa la llave publishable, no la `service_role`.
 
 Después avísale a Claude para que conecte la app.
+
+## Fase 2: la versión animada
+
+Cada retrato bueno puede tener un clip corto en bucle: el pelotero parpadea, respira y sonríe un poco, con la cámara
+quieta y la cara, la gorra y el logo iguales. Se hace con **Wan 2.2 5B** (imagen a video) en ComfyUI, en la misma PC.
+
+**Modelos** (Hugging Face `Comfy-Org/Wan_2.2_ComfyUI_Repackaged`, Apache-2.0, igual que `Wan-AI/Wan2.2-TI2V-5B`):
+
+| Archivo | Carpeta de ComfyUI | Tamaño |
+|---|---|---|
+| `wan2.2_ti2v_5B_fp16.safetensors` | `models/diffusion_models` | 9,3 GB |
+| `umt5_xxl_fp8_e4m3fn_scaled.safetensors` | `models/text_encoders` | 6,3 GB |
+| `wan2.2_vae.safetensors` | `models/vae` | 1,3 GB |
+
+También hace falta **ffmpeg** (para el bucle y los formatos).
+
+**Cómo se usa** (con ComfyUI abierto y sin otra corrida en marcha: los retratos y los clips no caben a la vez en los 12 GB):
+
+```powershell
+D:\IA\ComfyUI_windows_portable\python_embeded\python.exe generador-de-imagen\animar.py --revisar
+D:\IA\ComfyUI_windows_portable\python_embeded\python.exe generador-de-imagen\animar.py --piloto
+D:\IA\ComfyUI_windows_portable\python_embeded\python.exe generador-de-imagen\animar.py
+```
+
+- **Qué anima:** solo los retratos con estado `ok` en `avatares/salida/manifest.json` (ni rechazados ni sin foto). Si un retrato se rehízo después de animarlo, su clip se vuelve a hacer solo. Antes de animarlos, corre lo que marcaste para **Rehacer** en la revisión de los retratos.
+- **Qué sale:** `avatares/animados/{id}.mp4` (H.264, sin audio) y `{id}.webm` (VP9), de 512×512, menos de 1,5 MB cada uno. Wan genera 49 cuadros a 704×704 (unos 2 s) y el clip va de ida y vuelta: 4 s a 24 cuadros por segundo, el primer y el último cuadro son el retrato quieto (sirve de portada) y se repite sin salto.
+- **El flujo:** `animar.py` usa el de `flujos/wan22-5b-imagen-a-video.json` (la plantilla de ComfyUI exportada con Exportar (API)) y solo cambia la imagen, el texto, la semilla, el tamaño, la cantidad de cuadros y los nombres de los modelos de esta PC. Si ComfyUI cambia la plantilla, vuelve a exportarla y guárdala con ese nombre.
+- **Revisión:** `avatares/animados/revision.html`, con el retrato y el clip lado a lado y los botones **Bien**, **Rehacer** y **Rechazar**; arma y copia el comando.
+- **Parar y seguir:** igual que los retratos (Ctrl+C; al correrlo de nuevo sigue donde quedó).
+
+| Opción | Para qué |
+|---|---|
+| `--solo 815908,623912` | Animar solo esos |
+| `--rehacer 815908` / `--rechazar 815908` | Otra vez con otra semilla / no sirve |
+| `--limite 20` | Parar después de 20 |
+| `--cuadros 73` | Clip más largo (4n+1 cuadros: 73 ≈ 3 s, que en bucle son 6) |
+| `--pasos 30` | Más pasos que los 20 de la plantilla (más lento) |
+| `--comfy URL` | Otra dirección de ComfyUI |
+| `--pagina` | Solo rehacer `avatares\animados\revision.html` |
+
+Si la calidad no alcanza, la alternativa es Wan 2.2 14B de imagen a video en GGUF con su LoRA de pocos pasos (va más lenta).
 
 ## Reglas
 
