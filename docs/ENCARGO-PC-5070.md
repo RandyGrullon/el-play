@@ -6,6 +6,14 @@ Randy: abre Claude Code en la PC de la casa, en la carpeta del repositorio `el-p
 
 En la PC de la oficina no se instala nada de esto: ni ComfyUI, ni Ollama, ni la skill nano-banana.
 
+### Estado al 9 de diciembre de 2026
+
+- Todo está en GitHub: la web en `main` (con el modo PRO igual que la app) y la app en `app-movil`. Empieza con `git pull`.
+- Lo primero que Randy quiere es la **Fase 1**: los retratos con el uniforme de su equipo, hechos con la 5070. La Fase 2
+  (la versión animada) va después, cuando él lo diga.
+- En Supabase todavía **no** existe la tabla de los retratos (`supabase/2026-10-23-avatares.sql`). No hace falta: los
+  retratos se quedan en la PC hasta que Randy hable con la LIDOM. No corras ese SQL ni la subida.
+
 ---
 
 ## Para ti, Claude
