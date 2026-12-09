@@ -2550,6 +2550,60 @@ const statsLib = require(compileTo('lib/fantasyStats.ts'));
     });
 }
 
+{
+    console.log('Hit y out donde cayó la bola (los mismos casos de la web: sprayMap.test.ts)');
+    // src/lib/sprayMap.ts usa flight (ya está en la carpeta temporal)
+    compile('sprayMap');
+    const { MAP_BASES, MAP_HOME, ballFrames, ballTrack, battedOf, fielderFor, mapField, outPlan, toMap } = require(path.join(OUT, 'sprayMap.js'));
+    const hit = (x, y, traj, la = null, dist = null) => ({ pitches: [{ r: 'inplay', hit: { ev: 95, la, dist, x, y, traj } }] });
+
+    it('mapa: home abajo, 2da recto arriba, 1ra a la derecha y 3ra a la izquierda', () => {
+        assert.deepStrictEqual(toMap({ x: 0, y: 0 }), MAP_HOME);
+        const [, first, second, third] = MAP_BASES;
+        close(second[0], 50);
+        close(second[1], 54);
+        assert.ok(first[0] > 60 && third[0] < 40);
+        close(first[1], third[1]);
+    });
+    it('mapa: la cerca entra en el cuadro de línea a línea', () => {
+        const points = mapField(parkFor('Estadio Quisqueya')).fair.split(' ').map((pair) => pair.split(',').map(Number));
+        for (const [x, y] of points) assert.ok(x >= 0 && x <= 100 && y >= 0, `${x},${y} fuera del cuadro`);
+    });
+    it('mapa: un elevado al right cae a la derecha y en lo profundo, no encima de 2da (y va el right)', () => {
+        const x = 125.42 + (300 * Math.sin((25 * Math.PI) / 180)) / 2.5;
+        const y = 198.27 - (300 * Math.cos((25 * Math.PI) / 180)) / 2.5;
+        const batted = battedOf(hit(x, y, 'fly_ball', 30));
+        assert.strictEqual(batted.ground, false);
+        close(batted.dist, 300, 0);
+        close(batted.deg, 25, 0);
+        assert.ok(batted.at[0] > MAP_BASES[2][0] + 15 && batted.at[1] < MAP_BASES[2][1] - 15);
+        assert.ok(fielderFor(batted.land)[0] > 60);
+    });
+    it('mapa: el rodado va por el piso y llega más rápido; el elevado sube y vuelve a bajar', () => {
+        const ground = battedOf(hit(110, 160, 'ground_ball', -5));
+        const fly = battedOf(hit(125, 60, 'fly_ball', 32));
+        assert.ok(ground.ground && ground.apex === 0 && ground.ms < fly.ms);
+        const frames = ballFrames(fly);
+        assert.strictEqual(frames[0].lift, 0);
+        close(frames[frames.length - 1].lift, 0);
+        assert.ok(Math.max(...frames.map((frame) => frame.lift)) > 3);
+    });
+    it('mapa: la pista llega al punto y después a cada base del tiro, con los momentos en orden', () => {
+        const ground = battedOf(hit(110, 160, 'ground_ball', -5));
+        const { total, keys } = ballTrack(ground, [MAP_BASES[2], MAP_BASES[1]], 340);
+        assert.strictEqual(total, ground.ms + 680);
+        for (let index = 1; index < keys.length; index++) assert.ok(keys[index].at > keys[index - 1].at);
+        assert.deepStrictEqual([keys[keys.length - 1].x, keys[keys.length - 1].y], MAP_BASES[1]);
+    });
+    it('mapa: sin punto marcado no hay mapa; el out se marca donde se hizo', () => {
+        assert.strictEqual(battedOf({ pitches: [{ r: 'inplay', hit: { ev: 90, la: 20, dist: 200 } }] }), null);
+        const at = [70, 30];
+        assert.deepStrictEqual(outPlan('fly', at), { throws: [], outsAt: [at] });
+        assert.deepStrictEqual(outPlan('dp', at).throws, [MAP_BASES[2], MAP_BASES[1]]);
+        assert.deepStrictEqual(outPlan('sac', at).runner, [MAP_BASES[3], MAP_BASES[0]]);
+    });
+}
+
 fs.rmSync(OUT, { recursive: true, force: true });
 if (failed) {
     console.log(`\n${failed} caso(s) fallaron`);

@@ -1,6 +1,6 @@
-import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AccessibilityInfo, Animated, Easing, Platform, Pressable, StyleSheet, View, useWindowDimensions, type TextStyle } from 'react-native';
-import Svg, { Circle, Defs, G, LinearGradient, Path, Pattern, RadialGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Circle, Defs, G, Line, LinearGradient, Path, Pattern, Polygon, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTranslation } from 'react-i18next';
 import { lastName } from '../../lib/format';
@@ -8,6 +8,8 @@ import type { OutVariant, PlayEvent } from '../../lib/playEvents';
 import { useIsPro } from '../../lib/pro';
 import { useMotion } from '../../lib/motion';
 import { legsOf, runnerPaths, walkPaths, type RunnerPath } from '../../lib/runners';
+import { parkFor } from '../../lib/flight';
+import { MAP_BASES, MAP_HOME, ballTrack, battedOf, fielderFor, mapField, outPlan, type TrackKey } from '../../lib/sprayMap';
 import { alpha, fonts, inkOn } from '../../theme/tokens';
 import { PlayerPhoto, TeamLogo, Txt } from '../ui';
 import { ProPlayAnimation } from '../pro/animaciones/ProPlayAnimation';
@@ -102,7 +104,21 @@ const bigSize = (word: string) => {
 };
 
 /** Puntos del diamante (cuadro de 100) que recorre un corredor; anotar es volver a home */
-const routeOf = (path: Pick<RunnerPath, 'from' | 'to'>) => Array.from({ length: path.to - path.from + 1 }, (_, step) => BASES[(path.from + step) % 4]);
+const routeOf = (path: Pick<RunnerPath, 'from' | 'to'>, bases: [number, number][] = BASES) =>
+    Array.from({ length: path.to - path.from + 1 }, (_, step) => bases[(path.from + step) % 4]);
+
+// Hit u out con el batazo marcado (como en la web): el parque desde arriba, de 124 px. La bola sale a los 420 ms, el
+// fildeador reacciona a los 150 y en el hit llega 240 ms después que la bola.
+const MAP = 124;
+const km = MAP / 100;
+const BALL_START = 420;
+const REACT = 150;
+const HIT_LATE = 240;
+/** Con el mapa la palabra tiene menos ancho: más chica mientras más larga («HIT», «DOBLE», «TRIPLE») */
+const mapWordSize = (word: string) => {
+    const length = [...word].length;
+    return length <= 3 ? 64 : length <= 5 ? 50 : length <= 6 ? 44 : 38;
+};
 
 // Curvas de la web
 const EASE = Easing.bezier(0.2, 0.8, 0.2, 1);
@@ -119,7 +135,7 @@ AccessibilityInfo.addEventListener?.('reduceMotionChanged', (value) => (reduceMo
 
 // r0…r3: cada corredor del hit (bases recorridas); g0…g3: el que anota se desvanece; field: el vuelo del jonrón;
 // leadPop: el salto del número del que anotó en el cambio en el marcador
-const NAMES = ['stage', 'card', 'logo', 'sub', 'kicker', 'runner', 'rays', 'trail', 'ball', 'zone', 'k', 'shake', 'label', 'wipe', 'scoreline', 'glow', 'trophy', 'panel', 'shutter', 'nextLogo', 'outP', 'inP', 'arrows', 'm0', 'm1', 'm2', 'd0', 'd1', 'd2', 'b1', 'b2', 'b3', 'r0', 'r1', 'r2', 'r3', 'g0', 'g1', 'g2', 'g3', 'field', 'rbiPop', 'plus', 'scorePop', 'leadPop', 'absHead', 'absZone', 'absBall', 'absBox', 'absVerdict', 'scan', 'ring', 'dot0', 'dot1', 'dot2'] as const;
+const NAMES = ['stage', 'card', 'logo', 'sub', 'kicker', 'runner', 'rays', 'trail', 'ball', 'zone', 'k', 'shake', 'label', 'wipe', 'scoreline', 'glow', 'trophy', 'panel', 'shutter', 'nextLogo', 'outP', 'inP', 'arrows', 'm0', 'm1', 'm2', 'd0', 'd1', 'd2', 'b1', 'b2', 'b3', 'r0', 'r1', 'r2', 'r3', 'g0', 'g1', 'g2', 'g3', 'field', 'rbiPop', 'plus', 'scorePop', 'leadPop', 'absHead', 'absZone', 'absBall', 'absBox', 'absVerdict', 'scan', 'ring', 'dot0', 'dot1', 'dot2', 'fielder', 'land'] as const;
 type Name = (typeof NAMES)[number];
 // Empiezan «en reposo» (1): los saltos de «+N» y del marcador, que se reinician con cada carrera
 const REST: Name[] = ['rbiPop', 'scorePop'];
@@ -237,6 +253,15 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void 
     const hitPaths =
         kind === 'walk' ? [...stay, ...forced] : kind === 'single' || kind === 'double' || kind === 'triple' || kind === 'error' ? runnerPaths(kind === 'error' ? 'single' : kind, event.bases ?? null, scored) : [];
     const runLegs = Math.max(0, ...hitPaths.map(legsOf));
+    // Hit u out con el punto que marcó MLB: el parque visto desde arriba, la bola va a ese punto, el fildeador más
+    // cercano corre por ella y el out se marca donde se hizo (sin el punto queda el diamante de siempre). Igual que la web.
+    const batted = useMemo(() => ((runnerCard && kind !== 'walk') || (kind === 'out' && event.out) ? battedOf(atBat) : null), [atBat, kind, runnerCard, event.out]);
+    const plan = batted && kind === 'out' && event.out ? outPlan(event.out.variant, batted.at) : null;
+    const fielder = batted ? fielderFor(batted.land) : null;
+    const field = useMemo(() => (batted ? mapField(parkFor(event.venue)) : null), [batted, event.venue]);
+    const track = useMemo(() => (batted ? ballTrack(batted, plan?.throws ?? [], LEG_MS) : null), [batted, plan]);
+    // Lo que dura el out con el punto: el batazo, los tiros y (en el sacrificio) el corredor que entra
+    const outMs = batted && plan ? batted.ms + plan.throws.length * LEG_MS + (plan.runner ? 600 : 0) : 0;
     // La palabra grande de la tarjeta del hit, la base por bolas y el robo («BASE|POR BOLAS» va en dos renglones)
     const cardWord =
         kind === 'walk'
@@ -297,6 +322,12 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void 
                 v.scorePop.setValue(0);
                 go(v.scorePop, 1, 320, 0, BOUNCE_BIG);
             };
+            // La bola va a donde la marcó MLB; el fildeador llega tarde (por eso es hit)
+            if (batted) {
+                go(v.ball, 1, batted.ms, BALL_START, Easing.linear);
+                go(v.fielder, 1, Math.max(200, batted.ms - REACT + HIT_LATE), BALL_START + REACT, Easing.bezier(0.3, 0.1, 0.4, 1));
+                go(v.land, 1, 320, BALL_START + batted.ms);
+            }
             hitPaths.forEach((path, index) => {
                 const legs = legsOf(path);
                 const arrive = RUN_START + RUN_LEG * legs;
@@ -349,6 +380,21 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void 
             go(v.logo, 1, 420, 600);
             go(v.label, 1, 420, 700);
             go(v.sub, 1, 300, 950);
+        } else if (kind === 'out' && event.out && batted && plan && track) {
+            go(v.card, 1, 420);
+            go(v.logo, 1, 460, 180);
+            // La bola al punto real, el fildeador llega justo y después los tiros a las bases del out
+            go(v.ball, 1, track.total, 320, Easing.linear);
+            go(v.fielder, 1, Math.max(200, batted.ms - REACT), 320 + REACT, Easing.bezier(0.3, 0.1, 0.4, 1));
+            go(v.land, 1, 320, 320 + batted.ms);
+            // Cada out donde se hizo: el atrapado en el punto o el tiro que llega a su base
+            plan.outsAt.forEach((_, index) => go(v[`m${index}` as Name], 1, 300, 320 + batted.ms + (plan.throws.length ? (index + 1) * LEG_MS : 0)));
+            // Sacrificio: con la bola atrapada, el de tercera pisa y entra
+            if (plan.runner) go(v.runner, 1, 520, 320 + batted.ms + 80);
+            const outWord = event.out.variant === 'dp' ? t('anim.doublePlay') : event.out.variant === 'tp' ? t('anim.triplePlay') : t('anim.outWord');
+            letters(word(outWord.replace(' ', '')), 260, 320 + outMs, 50, BOUNCE);
+            for (let index = 0; index < Math.min(3, event.out.outs); index++) go(v[`d${index}` as Name], 1, 320, 380 + outMs + index * 80);
+            go(v.sub, 1, 260, 420 + outMs);
         } else if (kind === 'out' && outPath && event.out) {
             go(v.card, 1, 420);
             go(v.logo, 1, 460, 180);
@@ -460,11 +506,13 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void 
         };
         closeRef.current = close;
         const hold = outPath
-            ? HOLD.out + (outPath.legs.length - 1) * LEG_MS
+            ? batted && plan
+                ? Math.max(HOLD.out, 320 + outMs + 1500)
+                : HOLD.out + (outPath.legs.length - 1) * LEG_MS
             : flight !== null
               ? landAt + 2900
               : hitPaths.length
-                ? Math.max(HOLD[kind], RUN_START + runLegs * RUN_LEG + 1300)
+                ? Math.max(HOLD[kind], RUN_START + runLegs * RUN_LEG + 1300, batted ? BALL_START + batted.ms + HIT_LATE + 1100 : 0)
                 : kind === 'abs' && event.abs?.phase === 'checking'
                   ? 2600
                   : HOLD[kind];
@@ -583,6 +631,175 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void 
         </>
     );
 
+    // Para el lector de pantalla: «320 pies por el center»
+    const mapLabel = batted ? `${t('anim.feet', { ft: Math.round(batted.dist) })} ${t(batted.deg < -15 ? 'anim.toLeft' : batted.deg > 15 ? 'anim.toRight' : 'anim.toCenter')}` : '';
+
+    /** Un punto del mapa (cuadro de 100) en la tarjeta: círculo de `size` px centrado ahí */
+    const mapDot = ([x, y]: [number, number], size: number) => ({ position: 'absolute' as const, left: x * km - size / 2, top: y * km - size / 2, width: size, height: size, borderRadius: size / 2 });
+
+    /** El parque desde arriba (como en la web): la bola con su sombra, el fildeador, el punto marcado y lo de cada jugada */
+    const fieldMap = (children: React.ReactNode, label: string) => {
+        if (!batted || !field || !fielder || !track) return null;
+        const [hx, hy] = MAP_HOME;
+        const [lx, ly] = batted.at;
+        const input = track.keys.map((key) => key.at);
+        const along = (pick: (key: TrackKey) => number) => v.ball.interpolate({ inputRange: input, outputRange: track.keys.map(pick) });
+        return (
+            <View style={{ width: MAP, height: MAP }} accessible accessibilityRole="image" accessibilityLabel={label}>
+                <Svg width={MAP} height={MAP} viewBox="0 0 100 100" style={StyleSheet.absoluteFill}>
+                    <Polygon points={field.fair} fill={on} fillOpacity={0.13} />
+                    <Polygon points={field.dirt} fill={on} fillOpacity={0.16} />
+                    <Polygon points={field.grass} fill={on} fillOpacity={0.1} />
+                    {field.lines.map(([x, y], index) => (
+                        <Line key={index} x1={hx} y1={hy} x2={x} y2={y} stroke={on} strokeOpacity={0.5} strokeWidth={1} />
+                    ))}
+                    <Path d={field.fence} fill="none" stroke={on} strokeOpacity={0.75} strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" />
+                    <Circle cx={field.mound[0]} cy={field.mound[1]} r={1.8} fill={on} fillOpacity={0.35} />
+                    <Path d={`M${hx - 2.6} ${hy - 1.6} H${hx + 2.6} V${hy + 0.6} L${hx} ${hy + 2.6} L${hx - 2.6} ${hy + 0.6} Z`} fill={on} />
+                </Svg>
+                {/* Las bases, que se encienden al llegar alguien (b1…b3) */}
+                {MAP_BASES.slice(1).map(([x, y], index) => (
+                    <Animated.View
+                        key={index}
+                        style={{
+                            position: 'absolute',
+                            left: (x - 3.5) * km,
+                            top: (y - 3.5) * km,
+                            width: 7 * km,
+                            height: 7 * km,
+                            backgroundColor: on,
+                            transform: [{ rotate: '45deg' }],
+                            opacity: v[(['b1', 'b2', 'b3'] as const)[index]].interpolate({ inputRange: [0, 1], outputRange: [0.3, 1] })
+                        }}
+                    />
+                ))}
+                {/* El punto que marcó MLB (y, si fue por el aire, cuántos pies) */}
+                <Animated.View pointerEvents="none" style={[mapDot([lx, ly], 11 * km), { borderWidth: 1.4, borderColor: on }, pop(v.land, [0.3, 1.25, 1], [0, 0.5, 1])]} />
+                {!batted.ground && (
+                    <Animated.View pointerEvents="none" style={[{ position: 'absolute', left: Math.min(88, Math.max(12, lx)) * km - 40, width: 80, top: (ly - 8) * km - 13, alignItems: 'center' }, fade(v.land)]}>
+                        <Txt style={{ fontFamily: fonts.extrabold, fontSize: 7.5 * km, color: on }}>{t('anim.feet', { ft: Math.round(batted.dist) })}</Txt>
+                    </Animated.View>
+                )}
+                {/* El fildeador del otro equipo corre por la bola */}
+                <Animated.View
+                    pointerEvents="none"
+                    style={[
+                        mapDot(fielder, 6.8 * km),
+                        {
+                            backgroundColor: rival.color,
+                            borderWidth: 1.2,
+                            borderColor: '#fff',
+                            transform: [
+                                { translateX: v.fielder.interpolate({ inputRange: [0, 1], outputRange: [0, (lx - fielder[0]) * km] }) },
+                                { translateY: v.fielder.interpolate({ inputRange: [0, 1], outputRange: [0, (ly - fielder[1]) * km] }) }
+                            ]
+                        }
+                    ]}
+                />
+                {children}
+                {/* La sombra por el piso y la bola encima, subiendo y creciendo con la altura */}
+                <Animated.View
+                    pointerEvents="none"
+                    style={{
+                        position: 'absolute',
+                        left: hx * km - 2.6 * km,
+                        top: hy * km - 1.3 * km,
+                        width: 5.2 * km,
+                        height: 2.6 * km,
+                        borderRadius: 2.6 * km,
+                        backgroundColor: '#000',
+                        opacity: along((key) => key.shadow),
+                        transform: [{ translateX: along((key) => (key.sx - hx) * km) }, { translateY: along((key) => (key.sy - hy) * km) }]
+                    }}
+                />
+                <Animated.View
+                    pointerEvents="none"
+                    style={[
+                        mapDot(MAP_HOME, 6 * km),
+                        {
+                            backgroundColor: '#fff',
+                            borderWidth: 1.2,
+                            borderColor: second,
+                            transform: [{ translateX: along((key) => (key.x - hx) * km) }, { translateY: along((key) => (key.y - hy) * km) }, { scale: along((key) => key.scale) }]
+                        }
+                    ]}
+                />
+            </View>
+        );
+    };
+
+    /**
+     * Las carreras que entran (el total en el diamante y un «+1» que salta en home) y los corredores del hit, en el
+     * diamante de siempre (escala `s`, BASES) o en el parque (km, MAP_BASES)
+     */
+    const runnersAndRuns = (s: number, bases: [number, number][], size: { rbiY: number; plusY: number; rbi: number; plus: number; batter: number; other: number; border: number }) => (
+        <>
+            {scored > 0 && (
+                <Animated.View
+                    pointerEvents="none"
+                    style={{
+                        position: 'absolute',
+                        left: 0,
+                        right: 0,
+                        top: size.rbiY * s - size.rbi / 2,
+                        alignItems: 'center',
+                        opacity: v.rbiPop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }),
+                        transform: [{ scale: v.rbiPop.interpolate({ inputRange: [0, 1], outputRange: [1.6, 1] }) }]
+                    }}
+                >
+                    <Txt style={[big(size.rbi), { lineHeight: size.rbi }]}>+{runsIn}</Txt>
+                </Animated.View>
+            )}
+            <Animated.View
+                pointerEvents="none"
+                style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    top: size.plusY * s - 9,
+                    alignItems: 'center',
+                    opacity: v.plus.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 0] }),
+                    transform: [{ translateY: v.plus.interpolate({ inputRange: [0, 0.3, 1], outputRange: [4, -6, -16] }) }]
+                }}
+            >
+                <Txt size={size.plus} weight="black" color={on} style={{ lineHeight: 18 }}>
+                    +1
+                </Txt>
+            </Animated.View>
+            {hitPaths.map((path, index) => {
+                const route = routeOf(path, bases);
+                const [x0, y0] = route[0];
+                const dot = path.batter ? size.batter : size.other;
+                const value = v[`r${index}` as Name];
+                const steps = route.map((_, step) => step);
+                return (
+                    <Animated.View
+                        key={index}
+                        style={{
+                            position: 'absolute',
+                            left: x0 * s - dot / 2,
+                            top: y0 * s - dot / 2,
+                            width: dot,
+                            height: dot,
+                            borderRadius: dot / 2,
+                            backgroundColor: '#fff',
+                            borderWidth: size.border,
+                            borderColor: second,
+                            opacity: path.to === 4 ? v[`g${index}` as Name].interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) : 1,
+                            transform:
+                                route.length > 1
+                                    ? [
+                                          { translateX: value.interpolate({ inputRange: steps, outputRange: route.map(([x]) => (x - x0) * s) }) },
+                                          { translateY: value.interpolate({ inputRange: steps, outputRange: route.map(([, y]) => (y - y0) * s) }) }
+                                      ]
+                                    : []
+                        }}
+                    />
+                );
+            })}
+        </>
+    );
+
     let body: React.ReactNode;
     if (runnerCard) {
         const drivesIn = rbi > 0 ? t('anim.drivesIn', { count: rbi }) : undefined;
@@ -592,14 +809,14 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void 
             <Animated.View style={hitCard}>
                 <Stripes color={on} id={id} />
                 <Animated.View style={pop(v.logo, [0, 1.18, 1], [0, 0.7, 1], ['-30deg', '6deg', '0deg'])}>
-                    <Badge team={team} size={74} pad={9} />
+                    <Badge team={team} size={batted ? 56 : 74} pad={batted ? 7 : 9} />
                 </Animated.View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                     <Txt style={kicker} numberOfLines={1}>
                         {team.abbrev} · {atBat?.batter.name}
                     </Txt>
-                    {/* La base por bolas en uno o dos renglones, al tamaño que quepa junto al diamante */}
-                    {kind === 'walk' ? bigWord(cardWord) : letters(cardWord, 74)}
+                    {/* La base por bolas en uno o dos renglones, al tamaño que quepa junto al diamante (o al parque) */}
+                    {kind === 'walk' ? bigWord(cardWord) : letters(cardWord, batted ? mapWordSize(cardWord) : 74)}
                     <Animated.View style={[{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 8, rowGap: 2 }, fade(v.sub, 0.9)]}>
                         <Txt style={[subStyle, { flexShrink: 1 }]} numberOfLines={1}>
                             {subText}
@@ -615,73 +832,14 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void 
                         )}
                     </Animated.View>
                 </View>
-                <View style={{ width: DIAMOND, height: DIAMOND }} accessible={!!drivesIn} accessibilityRole={drivesIn ? 'image' : undefined} accessibilityLabel={drivesIn}>
-                    {diamondBases}
-                    {/* Carreras que entran: el total en el centro del diamante y un «+1» que salta en home */}
-                    {scored > 0 && (
-                        <Animated.View
-                            pointerEvents="none"
-                            style={{
-                                position: 'absolute',
-                                left: 0,
-                                right: 0,
-                                top: 52 * k - 13,
-                                alignItems: 'center',
-                                opacity: v.rbiPop.interpolate({ inputRange: [0, 1], outputRange: [0.6, 1] }),
-                                transform: [{ scale: v.rbiPop.interpolate({ inputRange: [0, 1], outputRange: [1.6, 1] }) }]
-                            }}
-                        >
-                            <Txt style={[big(26), { lineHeight: 26 }]}>+{runsIn}</Txt>
-                        </Animated.View>
-                    )}
-                    <Animated.View
-                        pointerEvents="none"
-                        style={{
-                            position: 'absolute',
-                            left: 0,
-                            right: 0,
-                            top: 74 * k - 9,
-                            alignItems: 'center',
-                            opacity: v.plus.interpolate({ inputRange: [0, 0.3, 1], outputRange: [0, 1, 0] }),
-                            transform: [{ translateY: v.plus.interpolate({ inputRange: [0, 0.3, 1], outputRange: [4, -6, -16] }) }]
-                        }}
-                    >
-                        <Txt size={15} weight="black" color={on} style={{ lineHeight: 18 }}>
-                            +1
-                        </Txt>
-                    </Animated.View>
-                    {hitPaths.map((path, index) => {
-                        const route = routeOf(path);
-                        const [x0, y0] = route[0];
-                        const size = path.batter ? 14 : 12;
-                        const value = v[`r${index}` as Name];
-                        const steps = route.map((_, step) => step);
-                        return (
-                            <Animated.View
-                                key={index}
-                                style={{
-                                    position: 'absolute',
-                                    left: x0 * k - size / 2,
-                                    top: y0 * k - size / 2,
-                                    width: size,
-                                    height: size,
-                                    borderRadius: size / 2,
-                                    backgroundColor: '#fff',
-                                    borderWidth: 2,
-                                    borderColor: second,
-                                    opacity: path.to === 4 ? v[`g${index}` as Name].interpolate({ inputRange: [0, 1], outputRange: [1, 0] }) : 1,
-                                    transform:
-                                        route.length > 1
-                                            ? [
-                                                  { translateX: value.interpolate({ inputRange: steps, outputRange: route.map(([x]) => (x - x0) * k) }) },
-                                                  { translateY: value.interpolate({ inputRange: steps, outputRange: route.map(([, y]) => (y - y0) * k) }) }
-                                              ]
-                                            : []
-                                }}
-                            />
-                        );
-                    })}
-                </View>
+                {batted ? (
+                    fieldMap(runnersAndRuns(km, MAP_BASES, { rbiY: 76, plusY: 84, rbi: 18, plus: 12, batter: 11, other: 10, border: 1.5 }), [drivesIn, mapLabel].filter(Boolean).join(' · '))
+                ) : (
+                    <View style={{ width: DIAMOND, height: DIAMOND }} accessible={!!drivesIn} accessibilityRole={drivesIn ? 'image' : undefined} accessibilityLabel={drivesIn}>
+                        {diamondBases}
+                        {runnersAndRuns(k, BASES, { rbiY: 52, plusY: 74, rbi: 26, plus: 15, batter: 14, other: 12, border: 2 })}
+                    </View>
+                )}
             </Animated.View>
         );
     } else if (kind === 'steal' && event.steal) {
@@ -933,7 +1091,7 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void 
             >
                 <Stripes color={on} id={id} />
                 <Animated.View style={pop(v.logo, [0, 1.15, 1], [0, 0.7, 1])}>
-                    <Badge team={team} size={64} pad={8} />
+                    <Badge team={team} size={batted && plan ? 56 : 64} pad={batted && plan ? 7 : 8} />
                 </Animated.View>
                 <View style={{ flex: 1, minWidth: 0 }}>
                     <Txt style={kicker} numberOfLines={1}>
@@ -960,6 +1118,36 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void 
                         </View>
                     </View>
                 </View>
+                {batted && plan ? (
+                    fieldMap(
+                        <>
+                            {plan.runner && (
+                                <Animated.View
+                                    style={[
+                                        mapDot(plan.runner[0], 9),
+                                        {
+                                            backgroundColor: on,
+                                            transform: [
+                                                { translateX: v.runner.interpolate({ inputRange: [0, 1], outputRange: [0, (plan.runner[1][0] - plan.runner[0][0]) * km] }) },
+                                                { translateY: v.runner.interpolate({ inputRange: [0, 1], outputRange: [0, (plan.runner[1][1] - plan.runner[0][1]) * km] }) }
+                                            ]
+                                        }
+                                    ]}
+                                />
+                            )}
+                            {/* La X del out donde se hizo: el atrapado en el punto o la base del tiro */}
+                            {plan.outsAt.map(([x, y], index) => (
+                                <Animated.View key={index} style={[{ position: 'absolute', left: x * km - 8, top: y * km - 8, width: 16, height: 16 }, pop(v[`m${index}` as Name], [0, 1.3, 1], [0, 0.6, 1])]}>
+                                    <Svg width={16} height={16} viewBox="-13 -13 26 26">
+                                        <Circle r={13} fill="#fff" />
+                                        <Path d="M-6 -6 L6 6 M6 -6 L-6 6" stroke={team.color} strokeWidth={4.5} strokeLinecap="round" />
+                                    </Svg>
+                                </Animated.View>
+                            ))}
+                        </>,
+                        `${t(`anim.outType.${variant}`)} · ${mapLabel}`
+                    )
+                ) : (
                 <View style={{ width: DIAMOND, height: DIAMOND }}>
                     <Svg width={DIAMOND} height={DIAMOND} viewBox="0 0 100 100" style={StyleSheet.absoluteFill}>
                         <Path d="M50 88 L86 52 L50 16 L14 52 Z" fill="none" stroke={on} strokeOpacity={0.45} strokeWidth={3} />
@@ -1015,6 +1203,7 @@ export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void 
                         }}
                     />
                 </View>
+                )}
             </Animated.View>
         );
     } else if (kind === 'pinchHitter' || kind === 'pinchRunner' || kind === 'pitchingChange') {
