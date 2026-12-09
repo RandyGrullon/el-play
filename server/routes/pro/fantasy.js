@@ -1,10 +1,14 @@
 // Rutas del modo PRO (fantasy): se montan en /api desde server/routes/index.js.
 // Lo de todos (stats), la forma de cada pelotero (form), las alineaciones (lineups), el perfil PRO de un fanático y su
-// detalle (fan/:userId, fan/:userId/detail) y la tabla de la temporada con flechas (season). Sin Supabase, las que
-// necesitan los equipos de todos responden 503 «accounts_disabled» como las del Lite.
+// detalle (fan/:userId, fan/:userId/detail), la tabla de la temporada con flechas (season), los últimos 5 juegos de cada
+// pelotero del día juego a juego (recent) y el promedio de la liga por día solo con los puntos del equipo (season-team).
+// Sin Supabase, las que necesitan los equipos de todos responden 503 «accounts_disabled» como las del Lite.
 const fans = require('../../services/fantasyFans');
 const day = require('../../services/pro/fantasyDay');
 const fanPro = require('../../services/pro/fans');
+const { fantasyRecent } = require('../../services/pro/fantasyRecent');
+const { seasonTeam } = require('../../services/pro/fantasySeasonTeam');
+const { todayOf } = require('../../services/pro/games');
 const { leagueFrom, setCache, noStore, dayFrom, accountsFailure, requireAccounts } = require('./helpers');
 
 const MAX_USERS = fans.MAX_USERS || 100;
@@ -101,6 +105,33 @@ const getSeason = async (req, res, next) => {
     }
 };
 
+// Últimos 5 juegos de cada pelotero del día con su línea de MLB juego a juego
+const getRecent = async (req, res, next) => {
+    try {
+        const league = leagueFrom(req);
+        const date = dayFrom(req, league);
+        if (!date) return noStore(res).status(400).json({ error: 'invalid_date' });
+        const data = await fantasyRecent(league, date);
+        setCache(res, data.partial ? 60 : 1800);
+        res.json(data);
+    } catch (error) {
+        next(error);
+    }
+};
+
+// Promedio de la liga en cada día de la temporada contando solo los puntos del equipo (sin pronósticos)
+const getSeasonTeam = async (req, res, next) => {
+    try {
+        if (requireAccounts(res)) return;
+        const league = leagueFrom(req);
+        const data = await seasonTeam(league, todayOf(league));
+        setCache(res, data.partial ? 15 : data.live ? 60 : 300);
+        res.json(data);
+    } catch (error) {
+        if (!accountsFailure(res, error)) next(error);
+    }
+};
+
 module.exports = (router) => {
     router.get('/v2/pro/fantasy/stats', getStats);
     router.get('/v2/pro/fantasy/form', getForm);
@@ -108,4 +139,6 @@ module.exports = (router) => {
     router.get('/v2/pro/fantasy/fan/:userId/detail', getFanDetail);
     router.get('/v2/pro/fantasy/fan/:userId', getFan);
     router.get('/v2/pro/fantasy/season', getSeason);
+    router.get('/v2/pro/fantasy/recent', getRecent);
+    router.get('/v2/pro/fantasy/season-team', getSeasonTeam);
 };

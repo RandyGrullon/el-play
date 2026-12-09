@@ -43,6 +43,7 @@ const store = (gamePk, doc, previous) => {
         timecode: doc.metaData?.timeStamp || null,
         version: (previous?.version || 0) + 1,
         lastAccess: Date.now(),
+        checkedAt: Date.now(),
         fullAt: Date.now()
     };
     games.set(gamePk, entry);
@@ -52,11 +53,17 @@ const store = (gamePk, doc, previous) => {
 // Un juego terminado casi no cambia: se reutiliza 10 minutos (MLB a veces corrige el box score después)
 const FINAL_REUSE_MS = 10 * 60 * 1000;
 
+// Marca que el documento se usó y se revisó con MLB (getLiveFeed con maxAgeMs lo reusa sin volver a pedirlo)
+const touch = (entry) => {
+    entry.lastAccess = Date.now();
+    entry.checkedAt = Date.now();
+    return entry;
+};
+
 const refresh = async (gamePk) => {
     const previous = games.get(gamePk);
     if (previous && isFinal(previous.doc) && Date.now() - (previous.fullAt || 0) < FINAL_REUSE_MS) {
-        previous.lastAccess = Date.now();
-        return { entry: previous, mode: 'unchanged' };
+        return { entry: touch(previous), mode: 'unchanged' };
     }
 
     const resyncDue = previous && Date.now() - (previous.fullAt || 0) > FULL_RESYNC_MS;
@@ -67,8 +74,7 @@ const refresh = async (gamePk) => {
             });
             if (Array.isArray(data)) {
                 if (data.length === 0) {
-                    previous.lastAccess = Date.now();
-                    return { entry: previous, mode: 'unchanged' };
+                    return { entry: touch(previous), mode: 'unchanged' };
                 }
                 // [{ diff: [ops] }, …]; también se aceptan operaciones sueltas
                 const operations = data.flatMap((block) => (Array.isArray(block?.diff) ? block.diff : block?.op ? [block] : []));
@@ -80,8 +86,7 @@ const refresh = async (gamePk) => {
                 if (!timecode || timecode === previous.timecode) throw new Error('diffPatch no avanzó el timecode');
                 previous.timecode = timecode;
                 previous.version += 1;
-                previous.lastAccess = Date.now();
-                return { entry: previous, mode: 'patch' };
+                return { entry: touch(previous), mode: 'patch' };
             }
             if (data && data.gameData && data.liveData) {
                 return { entry: store(gamePk, data, previous), mode: 'full' };
@@ -99,9 +104,18 @@ const refresh = async (gamePk) => {
 /**
  * Devuelve { doc, version, mode } del juego. `version` cambia solo cuando el documento cambió,
  * así quien llama puede reutilizar su transformación.
+ * Con `maxAgeMs`, si el documento se revisó con MLB hace menos de eso se devuelve sin llamar a MLB
+ * (así el detalle PRO reusa la lectura que acaba de hacer el detalle del Lite).
+ * @param {string | number} gamePk
+ * @param {{ maxAgeMs?: number }} [options]
  */
-const getLiveFeed = async (gamePk) => {
+const getLiveFeed = async (gamePk, { maxAgeMs = 0 } = {}) => {
     const key = String(gamePk);
+    const known = games.get(key);
+    if (maxAgeMs > 0 && known && Date.now() - (known.checkedAt || 0) < maxAgeMs) {
+        known.lastAccess = Date.now();
+        return { doc: known.doc, version: known.version, mode: 'unchanged' };
+    }
     if (inflight.has(key)) return inflight.get(key);
     const promise = refresh(key)
         .then(({ entry, mode }) => ({ doc: entry.doc, version: entry.version, mode }))
@@ -113,9 +127,15 @@ const getLiveFeed = async (gamePk) => {
     return promise;
 };
 
+/** El documento que ya está en memoria, sin ir a MLB (null si no hay). */
+const peekLiveFeed = (gamePk) => {
+    const entry = games.get(String(gamePk));
+    return entry ? { doc: entry.doc, version: entry.version } : null;
+};
+
 const resetLiveFeeds = () => {
     games.clear();
     inflight.clear();
 };
 
-module.exports = { getLiveFeed, resetLiveFeeds };
+module.exports = { getLiveFeed, peekLiveFeed, resetLiveFeeds };

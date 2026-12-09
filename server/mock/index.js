@@ -37,6 +37,43 @@ const PITCH_TYPES = {
     ST: ['Sweeper', 80, 85], CH: ['Changeup', 84, 88], CU: ['Curveball', 77, 82], FS: ['Splitter', 85, 89]
 };
 
+// Movimiento típico por tipo (pulgadas): quiebre vertical inducido y horizontal hacia el lado del brazo
+const MOVEMENT = {
+    FF: [[14, 19], [5, 10]], SI: [[6, 11], [13, 17]], FC: [[7, 11], [-4, -1]], SL: [[0, 4], [-7, -3]],
+    ST: [[-1, 3], [-16, -10]], CH: [[5, 10], [12, 16]], CU: [[-15, -10], [-10, -6]], FS: [[2, 6], [9, 13]]
+};
+// Medidas de los parques como las tiene MLB (Micheli y Julián Javier solo traen la capacidad)
+const VENUES = {
+    'Estadio Cibao': { id: 2735, fieldInfo: { capacity: 18077, turfType: 'Grass', roofType: 'Open', leftLine: 335, center: 385, rightLine: 335 } },
+    'Estadio Francisco A. Micheli': { id: 2766, fieldInfo: { capacity: 10000, turfType: 'Grass', roofType: 'Open' } },
+    'Estadio Tetelo Vargas': { id: 2760, fieldInfo: { capacity: 8000, turfType: 'Grass', roofType: 'Open', leftLine: 330, center: 385, rightLine: 330 } },
+    'Estadio Julián Javier': { id: 2767, fieldInfo: { capacity: 12000, turfType: 'Grass', roofType: 'Open' } },
+    'Estadio Quisqueya': { id: 3049, fieldInfo: { capacity: 25000, turfType: 'Grass', roofType: 'Open', leftLine: 335, center: 411, rightLine: 335 } }
+};
+const WINDS = ['Out To CF', 'In From LF', 'L To R', 'R To L', 'Out To RF', 'In From CF', 'Out To LF', 'In From RF'];
+const UMPIRES = ['Ramón Figueroa', 'Julio Sosa', 'Andrés Liriano', 'Pedro Encarnación', 'Miguel Cuevas', 'Luis Polanco'];
+const COUNTRIES = [
+    ['Dominican Republic', 'San Pedro de Macorís'], ['Dominican Republic', 'Santo Domingo'], ['Dominican Republic', 'Santiago'],
+    ['Dominican Republic', 'La Romana'], ['USA', 'Miami'], ['Venezuela', 'Maracay'], ['Cuba', 'La Habana']
+];
+const FIELD_POS = { 'left field': '7', 'center field': '8', 'right field': '9' };
+const POS_CODE = { P: '1', C: '2', '1B': '3', '2B': '4', '3B': '5', SS: '6', LF: '7', CF: '8', RF: '9' };
+const BASES = ['1B', '2B', '3B'];
+
+/** Ficha inventada pero estable de cada pelotero simulado */
+const bio = (player) => {
+    const [country, city] = COUNTRIES[player.id % COUNTRIES.length];
+    return {
+        primaryNumber: String((player.id % 90) + 1),
+        currentAge: 22 + (player.id % 14),
+        birthCountry: country,
+        birthCity: city,
+        height: `6' ${player.id % 4}"`,
+        weight: 180 + (player.id % 40),
+        primaryPosition: { code: POS_CODE[player.pos] || '10', abbreviation: player.pos }
+    };
+};
+
 const rng = (seed) => {
     let a = seed >>> 0;
     return () => {
@@ -199,6 +236,63 @@ const battedData = (random, eventType, label, batter, venue) => {
 
 // ------------------------------------------------------------------ Simulación de un juego
 
+/** Zona de MLB: 1-9 dentro (1 = arriba a la izquierda vista del receptor), 11-14 las esquinas de afuera */
+const zoneOf = (pX, pZ, top, bot) => {
+    const half = 0.83;
+    if (Math.abs(pX) <= half && pZ >= bot && pZ <= top) {
+        const column = Math.min(2, Math.floor(((pX + half) / (2 * half)) * 3));
+        const row = Math.min(2, Math.floor(((top - pZ) / (top - bot)) * 3));
+        return row * 3 + column + 1;
+    }
+    const high = pZ > (top + bot) / 2;
+    const left = pX < 0;
+    return high ? (left ? 11 : 12) : left ? 13 : 14;
+};
+
+/**
+ * Rastreo como el de Trackman (2026): velocidad final, extensión, tiempo al plato, quiebres, eje y la
+ * trayectoria (salida a 50 pies) que termina en pX/pZ. Valores típicos, coherentes con el tipo y la mano.
+ */
+const trackPitch = (pitchData, extra, throws, type, startSpeed, pX, pZ) => {
+    const [ivbRange, hbRange] = MOVEMENT[type] || MOVEMENT.FF;
+    const arm = throws === 'L' ? -1 : 1;
+    const ivb = round(between(extra, ivbRange[0], ivbRange[1]), 1);
+    const hb = round(between(extra, hbRange[0], hbRange[1]) * arm, 1);
+    const endSpeed = round(startSpeed - between(extra, 7, 9.5), 1);
+    const extension = round(between(extra, 5.6, 6.8), 2);
+    const plateTime = round((60.5 - extension) / (((startSpeed + endSpeed) / 2) * 1.4667), 3);
+    const x0 = round(arm * -between(extra, 1.4, 2.6), 3);
+    const z0 = round(between(extra, 5.3, 6.2), 3);
+    const t = plateTime;
+    const pfxX = round(-hb * 0.6, 2);
+    const pfxZ = round(ivb * 0.55, 2);
+    const aX = round((2 * (pfxX / 12)) / (t * t), 2);
+    const aZ = round(-32.174 + (2 * (pfxZ / 12)) / (t * t), 2);
+    const aY = round(between(extra, 26, 31), 2);
+    const vY0 = round(-startSpeed * 1.4667, 2);
+    pitchData.endSpeed = endSpeed;
+    pitchData.extension = extension;
+    pitchData.plateTime = plateTime;
+    pitchData.strikeZoneWidth = 17;
+    pitchData.strikeZoneDepth = 8.5;
+    pitchData.breaks.breakVerticalInduced = ivb;
+    pitchData.breaks.breakHorizontal = hb;
+    pitchData.breaks.spinDirection = Math.round((Math.atan2(-hb, -ivb) * 180) / Math.PI + 360) % 360;
+    Object.assign(pitchData.coordinates, {
+        x0,
+        y0: 50,
+        z0,
+        vX0: round((pX - x0 - 0.5 * aX * t * t) / t, 2),
+        vY0,
+        vZ0: round((pZ - z0 - 0.5 * aZ * t * t) / t, 2),
+        aX,
+        aY,
+        aZ,
+        pfxX,
+        pfxZ
+    });
+};
+
 const simCache = new Map();
 
 const simulate = (gamePk, awayId, homeId) => {
@@ -212,10 +306,14 @@ const simulate = (gamePk, awayId, homeId) => {
     const found = findGame(gamePk);
     const second = !!found && found.awayId === awayId && found.homeId === homeId && found.gameNumber === 2;
     const teams = { away: teamForGame(awayId, dayNumber, second), home: teamForGame(homeId, dayNumber, second) };
+    // Lo del modo PRO (rastreo y retos ABS) sale de otra secuencia para no cambiar el juego
+    const extra = rng(gamePk ^ 0x5bd1e995);
+    const teamIds = { away: awayId, home: homeId };
     const lineupIndex = { away: 0, home: 0 };
     const pitcherState = { away: { index: 0, count: 0 }, home: { index: 0, count: 0 } };
     const score = { away: 0, home: 0 };
     const plays = [];
+    const absFailed = { away: 0, home: 0 };
     let pitchCounter = 0;
 
     const playHalf = (inning, isTop) => {
@@ -274,6 +372,7 @@ const simulate = (gamePk, awayId, homeId) => {
                 pitchCounter += 1;
                 state.count += 1;
                 const descriptions = { B: 'Ball', '*B': 'Ball In Dirt', C: 'Called Strike', S: 'Swinging Strike', F: 'Foul', X: 'In play, out(s)' };
+                const startSpeed = round(between(random, min, max), 1);
                 const event = {
                     isPitch: true,
                     type: 'pitch',
@@ -286,18 +385,31 @@ const simulate = (gamePk, awayId, homeId) => {
                         isInPlay: code === 'X',
                         isStrike: ['C', 'S', 'F', 'X'].includes(code),
                         isBall: code === 'B' || code === '*B',
-                        type: { code: type, description: typeDesc }
+                        type: { code: type, description: typeDesc },
+                        hasReview: false
                     },
                     count: { balls: Math.min(balls, 4), strikes: Math.min(strikes, 3), outs },
                     pitchData: {
-                        startSpeed: round(between(random, min, max), 1),
+                        startSpeed,
                         strikeZoneTop: top,
                         strikeZoneBottom: bot,
                         coordinates: { pX: round(pX, 4), pZ: round(pZ, 4) },
                         breaks: { spinRate: Math.round(between(random, 1900, 2700)) },
-                        zone: inZone ? 5 : 12
+                        zone: zoneOf(pX, pZ, top, bot)
                     }
                 };
+                if (!NO_TRACKING.test(venue || '')) trackPitch(event.pitchData, extra, pitcher.throws, type, startSpeed, pX, pZ);
+                // Reto ABS: a veces se reta una decisión cantada cerca del borde (2 fallados por equipo como máximo)
+                const edge = Math.abs(Math.abs(pX) - 0.83) < 0.15 || Math.abs(pZ - top) < 0.15 || Math.abs(pZ - bot) < 0.15;
+                if ((code === 'C' || code === 'B') && edge && extra() < 0.3) {
+                    const challenger = code === 'C' ? batting : fielding;
+                    if (absFailed[challenger] < 2) {
+                        const overturned = extra() < 0.45;
+                        if (!overturned) absFailed[challenger] += 1;
+                        event.details.hasReview = true;
+                        event.reviewDetails = { isOverturned: overturned, inProgress: false, reviewType: 'MJ', challengeTeamId: teamIds[challenger], player: personRef(challenger === batting ? batter : pitcher) };
+                    }
+                }
                 events.push(event);
                 if (balls === 4) outcome = 'walk';
                 else if (strikes === 3) outcome = 'strikeout';
@@ -427,6 +539,8 @@ const simulate = (gamePk, awayId, homeId) => {
                     rbi = 0;
                 }
                 last.hitData = battedData(hitRandom, eventType, label, batter, venue);
+                // Quién fildeó (posición 1-9): también llega en los parques sin rastreo
+                last.hitData.location = label === 'Groundout' || label === 'Field Error' ? '6' : label === 'Lineout' ? '4' : FIELD_POS[field];
             }
 
             score[batting] += scorers.length;
@@ -546,6 +660,10 @@ const buildState = (game) => {
     return { sim, revealed, finished: finished && game.mode !== 'preview', plays };
 };
 
+const HITS = new Set(['single', 'double', 'triple', 'home_run']);
+const TOTAL_BASES = { single: 1, double: 2, triple: 3, home_run: 4 };
+const rate3 = (value) => value.toFixed(3).replace(/^0(?=\.)/, '');
+
 const buildLinescore = (game, state) => {
     const { plays, finished } = state;
     const innings = [];
@@ -554,10 +672,21 @@ const buildLinescore = (game, state) => {
         if (!innings[play.inning - 1]) innings[play.inning - 1] = { num: play.inning, ordinalNum: ordinal(play.inning), away: {}, home: {} };
         const half = innings[play.inning - 1][play.batting];
         half.runs = half.runs ?? 0;
+        half.hits = half.hits ?? 0;
+        half.errors = 0;
+        half.leftOnBase = half.leftOnBase ?? 0;
         if (!complete) continue;
         half.runs += play.scorers.length;
         totals[play.batting].runs += play.scorers.length;
-        if (['single', 'double', 'triple', 'home_run'].includes(play.eventType)) totals[play.batting].hits += 1;
+        if (HITS.has(play.eventType)) {
+            half.hits += 1;
+            totals[play.batting].hits += 1;
+        }
+        // Quedados en base: los que siguen en las bases al tercer out
+        if (play.after.outs >= 3) {
+            half.leftOnBase = play.after.bases.filter(Boolean).length;
+            totals[play.batting].leftOnBase += half.leftOnBase;
+        }
     }
     const current = plays[plays.length - 1];
     const linescore = { scheduledInnings: 9, innings: innings.filter(Boolean), teams: totals };
@@ -614,6 +743,9 @@ const buildLinescore = (game, state) => {
     return linescore;
 };
 
+// De día si empieza antes de las 6 de la tarde en RD (los domingos)
+const dayNightOf = (game) => (new Date(game.start - 4 * 3600000).getUTCHours() < 18 ? 'day' : 'night');
+
 const status = (mode, finished) => {
     // Pospuesto: MLB lo da «Final» con codedGameState D
     if (mode === 'postponed') return { abstractGameState: 'Final', codedGameState: 'D', detailedState: 'Postponed', statusCode: 'DR', reason: 'Rain' };
@@ -637,24 +769,89 @@ const decisionsFor = (state) => {
     return decisions;
 };
 
-const buildBoxscore = (game, state) => {
+// Temporada simulada de cada uno (para OBP/SLG/OPS del box y la banca)
+const seasonHitting = (hitter) => {
+    const obp = hitter.avg + 0.05 + (hitter.id % 5) * 0.01;
+    const slg = hitter.avg * (1.25 + hitter.power * 0.7);
+    const atBats = 40 + (hitter.id % 30);
+    return {
+        avg: rate3(hitter.avg),
+        obp: rate3(obp),
+        slg: rate3(slg),
+        ops: rate3(obp + slg),
+        atBats,
+        hits: Math.round(atBats * hitter.avg),
+        homeRuns: Math.round(hitter.power * 6),
+        rbi: 3 + Math.round(hitter.power * 15),
+        stolenBases: hitter.id % 4
+    };
+};
+
+const seasonPitching = (pitcher) => {
+    const outs = 30 + (pitcher.id % 45);
+    return {
+        era: pitcher.era.toFixed(2),
+        wins: pitcher.wins,
+        losses: pitcher.losses,
+        saves: pitcher.saves,
+        holds: pitcher.saves ? 0 : pitcher.id % 3,
+        gamesPitched: 4 + (pitcher.id % 8),
+        inningsPitched: `${Math.floor(outs / 3)}.${outs % 3}`,
+        whip: (0.9 + pitcher.era * 0.12).toFixed(2),
+        strikeoutsPer9Inn: (6.5 + (pitcher.id % 6)).toFixed(2),
+        walksPer9Inn: (2.2 + (pitcher.id % 4) * 0.5).toFixed(2)
+    };
+};
+
+// Game Score v2 (el de MLB) para el lanzador; para los bateadores MLB no publica la fórmula: aquí una aproximación
+const pitchingGameScore = (s) => 40 + 2 * s.outs + s.strikeOuts - 2 * s.baseOnBalls - 2 * s.hits - 3 * s.runs - 6 * s.homeRuns;
+const hittingGameScore = (s) => Math.round(40 + 8 * s.hits + 10 * s.homeRuns + 4 * s.rbi + 4 * s.runs + 3 * s.baseOnBalls - 3 * s.strikeOuts);
+
+const umpiresFor = (game) =>
+    ['Home Plate', 'First Base', 'Second Base', 'Third Base'].map((officialType, index) => {
+        const name = UMPIRES[(game.gamePk + index) % UMPIRES.length];
+        return { official: { id: 900 + ((game.gamePk + index) % UMPIRES.length), fullName: name }, officialType };
+    });
+
+const listOf = (players, key, format = (p, n) => `${p.boxscoreName} (${n})`) =>
+    players
+        .filter((p) => p.line[key] > 0)
+        .map((p) => format(p, p.line[key]))
+        .join('; ');
+
+const buildBoxscore = (game, state, linescore) => {
     const result = {};
+    const ids = { away: game.awayId, home: game.homeId };
     for (const side of ['away', 'home']) {
         const team = state.sim.teams[side];
         const players = {};
         const batting = {};
         const pitching = {};
-        for (const hitter of team.hitters) batting[hitter.id] = { plateAppearances: 0, atBats: 0, runs: 0, hits: 0, doubles: 0, triples: 0, rbi: 0, baseOnBalls: 0, strikeOuts: 0, homeRuns: 0, sacFlies: 0 };
+        const risp = { h: 0, ab: 0 };
+        for (const hitter of team.hitters) {
+            batting[hitter.id] = {
+                atBats: 0, runs: 0, hits: 0, doubles: 0, triples: 0, homeRuns: 0, rbi: 0, baseOnBalls: 0, strikeOuts: 0, plateAppearances: 0, totalBases: 0,
+                sacFlies: 0, sacBunts: 0, hitByPitch: 0, stolenBases: 0, caughtStealing: 0, leftOnBase: 0, groundIntoDoublePlay: 0, intentionalWalks: 0
+            };
+        }
         for (const { play, events, complete } of state.plays) {
             if (play.fielding === side) {
-                const p = (pitching[play.pitcher.id] = pitching[play.pitcher.id] || { battersFaced: 0, outs: 0, hits: 0, runs: 0, earnedRuns: 0, baseOnBalls: 0, strikeOuts: 0, homeRuns: 0, numberOfPitches: 0, strikes: 0 });
+                const p = (pitching[play.pitcher.id] = pitching[play.pitcher.id] || {
+                    outs: 0, hits: 0, runs: 0, earnedRuns: 0, baseOnBalls: 0, strikeOuts: 0, homeRuns: 0, numberOfPitches: 0, strikes: 0, balls: 0, battersFaced: 0,
+                    groundOuts: 0, airOuts: 0, inheritedRunners: 0, inheritedRunnersScored: 0, holds: 0, blownSaves: 0, wildPitches: 0, balks: 0, pickoffs: 0, hitBatsmen: 0
+                });
                 p.numberOfPitches += events.length;
                 p.strikes += events.filter((e) => e.details.isStrike).length;
+                p.balls += events.filter((e) => e.details.isBall).length;
+                // Entró con corredores en base: heredados
+                if (pitcherEntered(state.sim, play)) p.inheritedRunners += play.before.bases.filter(Boolean).length;
                 if (!complete) continue;
                 // Apariciones y bateadores enfrentados: con esto el fantasy sabe quién jugó
                 p.battersFaced += 1;
                 if (play.isOut) p.outs += 1;
-                if (['single', 'double', 'triple', 'home_run'].includes(play.eventType)) p.hits += 1;
+                if (play.label === 'Groundout') p.groundOuts += 1;
+                if (['Flyout', 'Lineout', 'Sac Fly'].includes(play.label)) p.airOuts += 1;
+                if (HITS.has(play.eventType)) p.hits += 1;
                 if (play.eventType === 'home_run') p.homeRuns += 1;
                 if (play.eventType === 'walk') p.baseOnBalls += 1;
                 if (play.eventType === 'strikeout') p.strikeOuts += 1;
@@ -665,15 +862,23 @@ const buildBoxscore = (game, state) => {
                 const b = batting[play.batter.id];
                 b.plateAppearances += 1;
                 if (!['walk', 'sac_fly'].includes(play.eventType)) b.atBats += 1;
-                if (['single', 'double', 'triple', 'home_run'].includes(play.eventType)) b.hits += 1;
+                if (HITS.has(play.eventType)) {
+                    b.hits += 1;
+                    b.totalBases += TOTAL_BASES[play.eventType];
+                }
                 if (play.eventType === 'double') b.doubles += 1;
                 if (play.eventType === 'triple') b.triples += 1;
-                if (play.eventType === 'sac_fly') b.sacFlies += 1;
                 if (play.eventType === 'home_run') b.homeRuns += 1;
                 if (play.eventType === 'walk') b.baseOnBalls += 1;
                 if (play.eventType === 'strikeout') b.strikeOuts += 1;
+                if (play.eventType === 'sac_fly') b.sacFlies += 1;
+                if (play.isOut) b.leftOnBase += play.after.bases.filter(Boolean).length;
                 b.rbi += play.rbi;
                 for (const scorer of play.scorers) if (batting[scorer.id]) batting[scorer.id].runs += 1;
+                if ((play.before.bases[1] || play.before.bases[2]) && !['walk', 'sac_fly'].includes(play.eventType)) {
+                    risp.ab += 1;
+                    if (HITS.has(play.eventType)) risp.h += 1;
+                }
             }
         }
         // Ganador, perdedor y salvado en la línea de cada uno (como el box score de MLB)
@@ -685,51 +890,148 @@ const buildBoxscore = (game, state) => {
         // La alineación se anuncia antes del juego (en el simulado, solo la que el equipo ya publicó)
         const posted = game.lineups ? !!game.lineups[side] : true;
         team.hitters.forEach((hitter, index) => {
+            const line = batting[hitter.id];
             players[`ID${hitter.id}`] = {
-                person: { id: hitter.id, fullName: hitter.fullName },
-                position: { abbreviation: hitter.pos },
+                person: { id: hitter.id, fullName: hitter.fullName, boxscoreName: hitter.boxscoreName },
+                jerseyNumber: bio(hitter).primaryNumber,
+                position: { code: POS_CODE[hitter.pos] || '10', abbreviation: hitter.pos },
+                allPositions: appeared.length ? [{ code: POS_CODE[hitter.pos] || '10', abbreviation: hitter.pos }] : undefined,
                 battingOrder: appeared.length || posted ? String((index + 1) * 100) : undefined,
-                stats: { batting: appeared.length ? { ...batting[hitter.id], summary: `${batting[hitter.id].hits}-${batting[hitter.id].atBats}` } : {}, pitching: {} },
-                seasonStats: { batting: { avg: hitter.avg.toFixed(3).replace(/^0/, '') }, pitching: {} }
+                stats: { batting: appeared.length ? { ...line, summary: `${line.hits}-${line.atBats}` } : {}, pitching: {} },
+                seasonStats: { batting: seasonHitting(hitter), pitching: {} },
+                gameStatus: { isOnBench: false, isSubstitute: false }
             };
         });
         team.bench.forEach((hitter) => {
             players[`ID${hitter.id}`] = {
-                person: { id: hitter.id, fullName: hitter.fullName },
-                position: { abbreviation: hitter.pos },
+                person: { id: hitter.id, fullName: hitter.fullName, boxscoreName: hitter.boxscoreName },
+                jerseyNumber: bio(hitter).primaryNumber,
+                position: { code: '10', abbreviation: hitter.pos },
                 stats: { batting: {}, pitching: {} },
-                seasonStats: { batting: { avg: hitter.avg, homeRuns: hitter.hr }, pitching: {} }
+                // Lo de siempre (promedio y jonrones) más OBP, SLG y OPS de la temporada simulada
+                seasonStats: { batting: { ...seasonHitting(asHitter(hitter)), avg: hitter.avg, homeRuns: hitter.hr }, pitching: {} },
+                gameStatus: { isOnBench: true, isSubstitute: false }
             };
         });
         team.pitchers.forEach((pitcher) => {
             const p = pitching[pitcher.id];
             players[`ID${pitcher.id}`] = {
-                person: { id: pitcher.id, fullName: pitcher.fullName },
-                position: { abbreviation: 'P' },
+                person: { id: pitcher.id, fullName: pitcher.fullName, boxscoreName: pitcher.boxscoreName },
+                jerseyNumber: bio(pitcher).primaryNumber,
+                position: { code: '1', abbreviation: 'P' },
                 stats: {
                     batting: {},
-                    pitching: p ? { ...p, inningsPitched: `${Math.floor(p.outs / 3)}.${p.outs % 3}` } : {}
+                    pitching: p ? { ...p, inningsPitched: `${Math.floor(p.outs / 3)}.${p.outs % 3}`, pitchesThrown: p.numberOfPitches } : {}
                 },
-                seasonStats: { batting: {}, pitching: { era: pitcher.era.toFixed(2), wins: pitcher.wins, losses: pitcher.losses, saves: pitcher.saves } }
+                seasonStats: { batting: {}, pitching: seasonPitching(pitcher) }
             };
         });
         const totals = Object.values(batting).reduce(
-            (acc, b) => ({ atBats: acc.atBats + b.atBats, runs: acc.runs + b.runs, hits: acc.hits + b.hits, rbi: acc.rbi + b.rbi, baseOnBalls: acc.baseOnBalls + b.baseOnBalls, strikeOuts: acc.strikeOuts + b.strikeOuts, homeRuns: acc.homeRuns + b.homeRuns }),
-            { atBats: 0, runs: 0, hits: 0, rbi: 0, baseOnBalls: 0, strikeOuts: 0, homeRuns: 0 }
+            (acc, b) => {
+                for (const key of Object.keys(acc)) acc[key] += b[key];
+                return acc;
+            },
+            { atBats: 0, runs: 0, hits: 0, doubles: 0, triples: 0, homeRuns: 0, rbi: 0, baseOnBalls: 0, strikeOuts: 0, totalBases: 0, sacFlies: 0, hitByPitch: 0, stolenBases: 0, caughtStealing: 0, groundIntoDoublePlay: 0 }
         );
-        const id = side === 'away' ? game.awayId : game.homeId;
+        const lob = linescore.teams[side].leftOnBase;
+        const lineups = team.hitters.map((hitter) => ({ boxscoreName: hitter.boxscoreName, line: batting[hitter.id] }));
+        const fields = [
+            ['2B', listOf(lineups, 'doubles')],
+            ['3B', listOf(lineups, 'triples')],
+            ['HR', listOf(lineups, 'homeRuns')],
+            ['TB', listOf(lineups, 'totalBases', (p, n) => `${p.boxscoreName} ${n}`)],
+            ['RBI', listOf(lineups, 'rbi')],
+            ['Team RISP', appeared.length ? `${risp.h}-for-${risp.ab}.` : ''],
+            ['Team LOB', appeared.length ? `${lob}.` : '']
+        ]
+            .filter(([, value]) => value)
+            .map(([label, value]) => ({ label, value: /\.$/.test(value) ? value : `${value}.` }));
+        const obpDen = totals.atBats + totals.baseOnBalls + totals.hitByPitch + totals.sacFlies;
         result[side] = {
-            team: { id, name: TEAMS[id].name },
-            teamStats: { batting: { ...totals, avg: totals.atBats ? (totals.hits / totals.atBats).toFixed(3).replace(/^0/, '') : '.000', leftOnBase: Math.floor(totals.hits * 0.8) } },
+            team: { id: ids[side], name: TEAMS[ids[side]].name },
+            teamStats: {
+                batting: {
+                    ...totals,
+                    avg: totals.atBats ? rate3(totals.hits / totals.atBats) : '.000',
+                    obp: obpDen ? rate3((totals.hits + totals.baseOnBalls + totals.hitByPitch) / obpDen) : '.000',
+                    slg: totals.atBats ? rate3(totals.totalBases / totals.atBats) : '.000',
+                    leftOnBase: lob
+                }
+            },
             players,
             batters: appeared.map((h) => h.id),
             pitchers: team.pitchers.filter((p) => pitching[p.id]).map((p) => p.id),
             bench: team.bench.map((h) => h.id),
             battingOrder: posted ? team.hitters.map((h) => h.id) : [],
-            bullpen: team.pitchers.filter((p) => !pitching[p.id]).map((p) => p.id)
+            // Como en MLB: el bullpen son los que aún no han lanzado
+            bullpen: team.pitchers.filter((p) => !pitching[p.id]).map((p) => p.id),
+            info: fields.length ? [{ title: 'BATTING', fieldList: fields }] : [],
+            note: []
         };
     }
     return { teams: result };
+};
+
+/** Probabilidad de ganar del home (0-100) con un modelo simple: diferencia de carreras pesada por lo que falta */
+const homeWinProbability = (state, finished, last) => {
+    if (finished) return last.home > last.away ? 100 : 0;
+    const progress = Math.min(1.2, (state.inning - 1 + (state.isTop ? 0 : 0.5) + state.outs / 6) / 9);
+    const scale = 0.45 + 1.6 * progress * progress;
+    const runners = state.bases.filter(Boolean).length * (state.isTop ? -0.12 : 0.12);
+    const value = 100 / (1 + Math.exp(-((last.home - last.away) * scale + runners + 0.12)));
+    return Math.round(Math.min(99.9, Math.max(0.1, value)) * 10) / 10;
+};
+
+/** /game/{pk}/winProbability simulado: una fila por jugada revelada, con WPA y presión */
+const winProbability = (game) => {
+    if (game.mode === 'preview') throw Object.assign(new Error('Game data couldn\'t be found'), { response: { status: 404 } });
+    const state = buildState(game);
+    let previous = 52; // ventaja de jugar en casa
+    return state.plays.map(({ play, complete }, index) => {
+        const lastPlay = index === state.plays.length - 1;
+        const at = complete ? play.after : play.before;
+        const home = homeWinProbability({ inning: play.inning, isTop: play.isTop, outs: Math.min(at.outs, 3), bases: at.bases }, state.finished && lastPlay, at);
+        const added = Math.round((home - previous) * 10) / 10;
+        previous = home;
+        const progress = Math.min(1.2, play.inning / 9);
+        const li = Math.round(Math.min(6, Math.max(0.1, ((4 * home * (100 - home)) / 10000) * (0.5 + progress) * (play.before.bases.some(Boolean) ? 1.4 : 1))) * 100) / 100;
+        return {
+            atBatIndex: index,
+            about: { atBatIndex: index, inning: play.inning, isTopInning: play.isTop, isComplete: complete, captivatingIndex: Math.min(100, Math.round(Math.abs(added) * 6)) },
+            homeTeamWinProbability: home,
+            awayTeamWinProbability: Math.round((100 - home) * 10) / 10,
+            homeTeamWinProbabilityAdded: added,
+            leverageIndex: index === 0 ? undefined : li
+        };
+    });
+};
+
+/** El turno anterior del mismo equipo en el terreno (para saber si el lanzador acaba de entrar) */
+const previousPlayOf = (sim, play) =>
+    sim.plays
+        .slice(0, sim.plays.indexOf(play))
+        .reverse()
+        .find((other) => other.fielding === play.fielding);
+
+const pitcherEntered = (sim, play) => {
+    const previous = previousPlayOf(sim, play);
+    return !!previous && previous.pitcher.id !== play.pitcher.id;
+};
+
+/** Visita al montículo antes de un turno con corredores (de vez en cuando) */
+const moundVisitAt = (play, index) => index % 13 === 7 && play.before.bases.some(Boolean);
+
+/** Quién intervino en la jugada (como runners[].credits de MLB): posición 1-9 y crédito */
+const creditsOf = (play, fieldingTeam) => {
+    const fielder = (code) => (code === '1' ? play.pitcher : fieldingTeam.hitters.find((hitter) => POS_CODE[hitter.pos] === code));
+    const credit = (code, kind) => ({ player: { id: fielder(code)?.id }, position: { code, abbreviation: Object.keys(POS_CODE).find((key) => POS_CODE[key] === code) }, credit: kind });
+    const location = play.events[play.events.length - 1]?.hitData?.location;
+    if (play.eventType === 'strikeout') return [credit('2', 'f_putout')];
+    if (play.label === 'Groundout') return [credit('6', 'f_assist'), credit('3', 'f_putout')];
+    if (play.eventType === 'field_error') return [credit('6', 'f_fielding_error')];
+    if (play.isOut && location) return [credit(location, 'f_putout')];
+    if (HITS.has(play.eventType) && play.eventType !== 'home_run' && location) return [credit(location, 'f_fielded_ball')];
+    return [];
 };
 
 const buildFeed = (game) => {
@@ -744,6 +1046,7 @@ const buildFeed = (game) => {
                 fullName: player.fullName,
                 lastName: player.lastName,
                 boxscoreName: player.boxscoreName,
+                ...bio(player),
                 batSide: { code: player.bats || 'R' },
                 pitchHand: { code: player.throws || 'R' }
             };
@@ -756,17 +1059,26 @@ const buildFeed = (game) => {
     const actionsFor = (play, index) => {
         const list = [];
         const first = play.events[0];
-        const previous = sim.plays.slice(0, sim.plays.indexOf(play)).reverse().find((other) => other.fielding === play.fielding);
+        const previous = previousPlayOf(sim, play);
         if (previous && previous.pitcher.id !== play.pitcher.id) {
-            list.push({ type: 'action', isPitch: false, startTime: timeOfSeq(first.seq), details: { eventType: 'pitching_substitution', event: 'Pitching Substitution', description: `Pitching Change: ${play.pitcher.fullName} replaces ${previous.pitcher.fullName}.` } });
+            list.push({
+                type: 'action',
+                isPitch: false,
+                isSubstitution: true,
+                startTime: timeOfSeq(first.seq),
+                // Quién entra (el PRO saca de aquí a quién reemplaza)
+                player: { id: play.pitcher.id },
+                position: { code: '1', abbreviation: 'P' },
+                details: { eventType: 'pitching_substitution', event: 'Pitching Substitution', description: `Pitching Change: ${play.pitcher.fullName} replaces ${previous.pitcher.fullName}.` }
+            });
         }
-        if (index % 13 === 7 && play.before.bases.some(Boolean)) {
+        if (moundVisitAt(play, index)) {
             list.push({ type: 'action', isPitch: false, startTime: timeOfSeq(first.seq), details: { eventType: 'mound_visit', event: 'Mound Visit', description: 'Mound Visit.' } });
         }
         return list;
     };
     // Recorrido de los corredores y del bateador (como liveData.plays.allPlays[].runners): quién anotó, quién fue out
-    const BASES = ['1B', '2B', '3B'];
+    // y quién intervino (credits, en el del bateador)
     const runnersOf = (play) => {
         const endOf = (person) => {
             if (play.scorers.some((s) => s.id === person.id)) return 'score';
@@ -776,37 +1088,56 @@ const buildFeed = (game) => {
         const entry = (person, originBase, end, out) => ({
             movement: { originBase, start: originBase, end: out ? null : end, isOut: !!out, ...(out ? { outBase: '1B', outNumber: play.after.outs } : {}) },
             details: {
+                event: play.label,
                 runner: personRef(person),
                 eventType: play.eventType,
                 isScoringEvent: end === 'score' && !out,
                 earned: end === 'score' && !out,
                 rbi: end === 'score' && !out && play.rbi > 0,
                 responsiblePitcher: end === 'score' && !out ? personRef(play.pitcher) : null
-            }
+            },
+            credits: []
         });
         const list = play.before.bases
             .map((person, index) => (person ? { person, origin: BASES[index], end: endOf(person) } : null))
             .filter((item) => item && item.end !== item.origin)
             .map((item) => entry(item.person, item.origin, item.end, false));
-        list.unshift(entry(play.batter, null, endOf(play.batter), play.isOut));
+        list.unshift({ ...entry(play.batter, null, endOf(play.batter), play.isOut), credits: creditsOf(play, sim.teams[play.fielding]) });
         return list;
     };
-    const allPlays = plays.map(({ play, events, complete }, index) => ({
-        runners: complete ? runnersOf(play) : [],
-        result: complete
-            ? { type: 'atBat', event: play.label, eventType: play.eventType, description: play.description, rbi: play.rbi, awayScore: play.after.away, homeScore: play.after.home, isOut: play.isOut }
-            : { type: 'atBat', awayScore: play.before.away, homeScore: play.before.home },
-        about: { atBatIndex: index, halfInning: play.isTop ? 'top' : 'bottom', isTopInning: play.isTop, inning: play.inning, isComplete: complete, isScoringPlay: complete && play.scorers.length > 0 },
-        count: { balls: events[events.length - 1]?.count.balls ?? 0, strikes: events[events.length - 1]?.count.strikes ?? 0, outs: complete ? play.after.outs : play.before.outs },
-        matchup: {
-            batter: personRef(play.batter),
-            batSide: { code: play.side },
-            pitcher: personRef(play.pitcher),
-            pitchHand: { code: play.pitcher.throws },
-            ...(complete ? { postOnFirst: bit(play.after.bases[0]), postOnSecond: bit(play.after.bases[1]), postOnThird: bit(play.after.bases[2]) } : {})
-        },
-        playEvents: [...actionsFor(play, index), ...events.map(({ seq, ...event }) => ({ ...event, startTime: timeOfSeq(seq), endTime: timeOfSeq(seq) }))]
-    }));
+    const allPlays = plays.map(({ play, events, complete }, index) => {
+        const menOn = play.before.bases.some(Boolean);
+        const risp = !!(play.before.bases[1] || play.before.bases[2]);
+        const firstSeq = (events[0] || play.events[0]).seq;
+        const lastSeq = events.length ? events[events.length - 1].seq : firstSeq;
+        return {
+            runners: complete ? runnersOf(play) : [],
+            result: complete
+                ? { type: 'atBat', event: play.label, eventType: play.eventType, description: play.description, rbi: play.rbi, awayScore: play.after.away, homeScore: play.after.home, isOut: play.isOut }
+                : { type: 'atBat', awayScore: play.before.away, homeScore: play.before.home },
+            about: {
+                atBatIndex: index,
+                halfInning: play.isTop ? 'top' : 'bottom',
+                isTopInning: play.isTop,
+                inning: play.inning,
+                startTime: timeOfSeq(firstSeq),
+                endTime: timeOfSeq(lastSeq),
+                isComplete: complete,
+                isScoringPlay: complete && play.scorers.length > 0,
+                captivatingIndex: complete ? Math.min(100, play.scorers.length * 30 + (play.eventType === 'home_run' ? 30 : 0)) : 0
+            },
+            count: { balls: events[events.length - 1]?.count.balls ?? 0, strikes: events[events.length - 1]?.count.strikes ?? 0, outs: complete ? play.after.outs : play.before.outs },
+            matchup: {
+                batter: personRef(play.batter),
+                batSide: { code: play.side },
+                pitcher: personRef(play.pitcher),
+                pitchHand: { code: play.pitcher.throws },
+                splits: { batter: `vs_${play.pitcher.throws}HP`, pitcher: `vs_${play.side}HB`, menOnBase: risp ? 'RISP' : menOn ? 'Men_On' : 'Empty' },
+                ...(complete ? { postOnFirst: bit(play.after.bases[0]), postOnSecond: bit(play.after.bases[1]), postOnThird: bit(play.after.bases[2]) } : {})
+            },
+            playEvents: [...actionsFor(play, index), ...events.map(({ seq, ...event }) => ({ ...event, startTime: timeOfSeq(seq), endTime: timeOfSeq(seq) }))]
+        };
+    });
     const record = (id) => {
         const random = rng(id * 13);
         const wins = 8 + Math.floor(random() * 10);
@@ -815,41 +1146,88 @@ const buildFeed = (game) => {
     };
     const team = (id) => ({ id, name: TEAMS[id].name, teamName: TEAMS[id].teamName, abbreviation: TEAMS[id].abbreviation, league: { id: 131 }, sport: { id: 17 }, record: record(id) });
     const timeStamp = `mock_${game.gamePk}_${state.revealed}_${finished ? 'F' : ''}`;
+    // Un pospuesto (main) no empezó: sin notas del box ni no-hit
+    const started = game.mode !== 'preview' && game.mode !== 'postponed';
+    const venueName = TEAMS[game.homeId].venue;
+
+    // Retos ABS y visitas al montículo de lo que ya se jugó
+    const abs = { away: { usedSuccessful: 0, usedFailed: 0 }, home: { usedSuccessful: 0, usedFailed: 0 } };
+    const visits = { away: 0, home: 0 };
+    for (const [index, { play, events }] of plays.entries()) {
+        for (const event of events) {
+            const review = event.reviewDetails;
+            if (!review) continue;
+            const side = review.challengeTeamId === game.awayId ? 'away' : 'home';
+            abs[side][review.isOverturned ? 'usedSuccessful' : 'usedFailed'] += 1;
+        }
+        if (moundVisitAt(play, index)) visits[play.fielding] += 1;
+    }
+    const hits = linescore.teams;
+    const lastPlay = plays[plays.length - 1];
+    const noHitter = started && !finished && !!lastPlay && lastPlay.play.inning >= 5 && (hits.away.hits === 0 || hits.home.hits === 0);
+    const durationMinutes = finished && game.mode !== 'postponed' ? 150 + (game.gamePk % 5) * 9 : undefined;
+
+    const boxscore = buildBoxscore(game, state, linescore);
+    const officials = umpiresFor(game);
+    const wind = `${4 + (game.gamePk % 9)} mph, ${WINDS[game.gamePk % WINDS.length]}`;
+    boxscore.officials = officials;
+    boxscore.info = started
+        ? [
+            { label: 'Umpires', value: `${officials.map((item) => `${{ 'Home Plate': 'HP', 'First Base': '1B', 'Second Base': '2B', 'Third Base': '3B' }[item.officialType]}: ${item.official.fullName}.`).join(' ')} ` },
+            { label: 'Weather', value: '84 degrees, Partly Cloudy.' },
+            { label: 'Wind', value: `${wind}.` },
+            ...(durationMinutes ? [{ label: 'T', value: `${Math.floor(durationMinutes / 60)}:${String(durationMinutes % 60).padStart(2, '0')}.` }] : []),
+            { label: 'Venue', value: `${venueName}.` }
+        ]
+        : [];
+    if (finished) {
+        const winner = lastPlay.play.after.home > lastPlay.play.after.away ? 'home' : 'away';
+        const starter = sim.teams[winner].pitchers[0];
+        const starterLine = boxscore.teams[winner].players[`ID${starter.id}`].stats.pitching;
+        const hitters = ['away', 'home'].flatMap((side) => sim.teams[side].hitters.map((hitter) => ({ hitter, line: boxscore.teams[side].players[`ID${hitter.id}`].stats.batting })));
+        hitters.sort((a, b) => hittingGameScore(b.line) - hittingGameScore(a.line));
+        boxscore.topPerformers = [
+            ...(starterLine.outs !== undefined
+                ? [{ player: { person: { id: starter.id, fullName: starter.fullName }, stats: { pitching: { ...starterLine, summary: `${starterLine.inningsPitched} IP, ${starterLine.earnedRuns} ER, ${starterLine.strikeOuts} K, ${starterLine.baseOnBalls} BB` } } }, type: 'starter', gameScore: pitchingGameScore(starterLine), pitchingGameScore: pitchingGameScore(starterLine) }]
+                : []),
+            ...hitters.slice(0, 2).map(({ hitter, line }) => ({ player: { person: { id: hitter.id, fullName: hitter.fullName }, stats: { batting: line } }, type: 'hitter', gameScore: hittingGameScore(line), hittingGameScore: hittingGameScore(line) }))
+        ];
+    }
 
     return {
         metaData: { timeStamp },
         gameData: {
-            game: { pk: game.gamePk, type: 'R' },
-            datetime: { dateTime: new Date(game.start).toISOString() },
+            game: { pk: game.gamePk, type: 'R', doubleHeader: game.doubleHeader || 'N', gameNumber: game.gameNumber || 1, gamedayType: NO_TRACKING.test(venueName) ? 'Y' : 'E' },
+            datetime: { dateTime: new Date(game.start).toISOString(), officialDate: game.dayString, dayNight: dayNightOf(game) },
             status: status(game.mode, finished),
             teams: { away: team(game.awayId), home: team(game.homeId) },
             players: people,
-            venue: { name: TEAMS[game.homeId].venue },
-            weather: { condition: 'Partly Cloudy', temp: '84', wind: '8 mph, Out To CF' },
+            venue: { id: VENUES[venueName]?.id, name: venueName, fieldInfo: VENUES[venueName]?.fieldInfo },
+            weather: { condition: 'Partly Cloudy', temp: '84', wind },
             gameInfo:
                 game.mode === 'preview' || game.mode === 'postponed'
                     ? {}
                     : {
                         attendance: 8000 + (game.gamePk % 7) * 650,
                         firstPitch: new Date(game.start).toISOString(),
-                        ...(finished ? { gameDurationMinutes: 150 + (game.gamePk % 5) * 9 } : {}),
+                        ...(durationMinutes ? { gameDurationMinutes: durationMinutes } : {}),
                         // Detenido: los minutos de demora corren desde que arrancó el simulador
                         ...(game.mode === 'live' && !finished && delayState() ? { delayDurationMinutes: 12 + Math.floor((Date.now() - BOOT) / 60000) } : {})
                     },
+            review: { hasChallenges: false, away: { used: 0, remaining: 2 }, home: { used: 0, remaining: 2 } },
+            absChallenges: {
+                hasChallenges: true,
+                away: { ...abs.away, remaining: Math.max(0, 2 - abs.away.usedFailed) },
+                home: { ...abs.home, remaining: Math.max(0, 2 - abs.home.usedFailed) }
+            },
+            moundVisits: { away: { used: visits.away, remaining: 5 - visits.away }, home: { used: visits.home, remaining: 5 - visits.home } },
+            flags: { noHitter, perfectGame: false, awayTeamNoHitter: false, awayTeamPerfectGame: false, homeTeamNoHitter: false, homeTeamPerfectGame: false },
             probablePitchers: { away: personRef(sim.teams.away.pitchers[0]), home: personRef(sim.teams.home.pitchers[0]) }
         },
         liveData: {
             plays: { allPlays, currentPlay: allPlays[allPlays.length - 1] },
             linescore,
-            boxscore: {
-                ...buildBoxscore(game, state),
-                officials: [
-                    ['Home Plate', 'Ramón De Jesús'],
-                    ['First Base', 'Carlos Torres'],
-                    ['Second Base', 'Junior Valentín'],
-                    ['Third Base', 'Alfonso Márquez']
-                ].map(([officialType, fullName], index) => ({ official: { id: 70000 + index, fullName }, officialType }))
-            },
+            boxscore,
             decisions: decisionsFor(state)
         }
     };
@@ -863,6 +1241,7 @@ const scheduleGame = (game, params = {}) => {
     // Un pospuesto viene «Final» pero sin marcador ni ganador
     const played = game.mode !== 'preview' && game.mode !== 'postponed';
     const final = played && feed.gameData.status.abstractGameState === 'Final';
+    const live = feed.gameData.status.abstractGameState === 'Live';
     const side = (key) => {
         const id = key === 'away' ? game.awayId : game.homeId;
         const other = key === 'away' ? 'home' : 'away';
@@ -880,6 +1259,8 @@ const scheduleGame = (game, params = {}) => {
     for (const key of ['away', 'home']) {
         if (sim && game.lineups?.[key]) lineups[`${key}Players`] = sim.teams[key].hitters.map((h) => ({ id: h.id, fullName: h.fullName, primaryPosition: { abbreviation: h.pos } }));
     }
+    const winnerKey = final ? (linescore.teams.home.runs > linescore.teams.away.runs ? 'home' : 'away') : null;
+    const lastComplete = [...feed.liveData.plays.allPlays].reverse().find((play) => play.about.isComplete);
     return {
         gamePk: game.gamePk,
         gameType: 'R',
@@ -893,8 +1274,23 @@ const scheduleGame = (game, params = {}) => {
         teams: { away: side('away'), home: side('home') },
         venue: { name: TEAMS[game.homeId].venue },
         seriesDescription: 'Regular Season',
-        // De día si empieza antes de las 6 de la tarde en RD (los domingos)
-        dayNight: new Date(game.start - 4 * 3600000).getUTCHours() < 18 ? 'day' : 'night',
+        dayNight: dayNightOf(game),
+        seriesGameNumber: 1,
+        gamesInSeries: 1,
+        ifNecessary: 'N',
+        seriesStatus: {
+            gameNumber: 1,
+            totalGames: 1,
+            isOver: final,
+            isTied: false,
+            wins: final ? 1 : 0,
+            losses: 0,
+            winningTeam: winnerKey ? { id: winnerKey === 'home' ? game.homeId : game.awayId } : undefined,
+            description: 'Regular Season'
+        },
+        flags: { noHitter: feed.gameData.flags.noHitter, perfectGame: false },
+        gameInfo: feed.gameData.gameInfo,
+        previousPlay: live && lastComplete ? { result: { event: lastComplete.result.event, description: lastComplete.result.description, awayScore: lastComplete.result.awayScore, homeScore: lastComplete.result.homeScore } } : undefined,
         linescore,
         decisions: feed.liveData.decisions
     };
@@ -910,6 +1306,10 @@ const inSimulatedSeason = (day) => {
 };
 
 const schedule = (params = {}) => {
+    if (params.gamePk) {
+        const game = findGame(params.gamePk);
+        return game ? { dates: [{ date: game.dayString, games: [scheduleGame(game)] }] } : { dates: [] };
+    }
     if (Number(params.leagueId) !== 131) return { dates: [] };
     if (params.gameTypes === 'W') return { dates: [] };
     const start = Date.parse(`${params.startDate}T00:00:00Z`);
@@ -1076,7 +1476,7 @@ const seasonSplits = (group, season) => {
     for (const teamId of TEAM_IDS) {
         const team = roster(teamId);
         const random = rng(teamId * 131 + Number(season) + (group === 'pitching' ? 7 : 0));
-        const people = group === 'pitching' ? team.pitchers : team.hitters;
+        const people = group === 'pitching' ? team.pitchers : [...team.hitters, ...team.bench];
         people.forEach((player, index) => {
             const played = Math.max(1, Math.round(games * between(random, 0.6, 1)));
             const starter = index < 2 || !!player.rotation;
@@ -1205,7 +1605,7 @@ const findPerson = (personId) => {
     const teamId = Math.floor(Number(personId) / 1000);
     if (!TEAMS[teamId]) return null;
     const team = roster(teamId);
-    const player = [...team.hitters, ...team.pitchers].find((item) => item.id === Number(personId));
+    const player = [...team.hitters, ...team.pitchers, ...team.bench].find((item) => item.id === Number(personId));
     return player ? { teamId, player } : null;
 };
 
@@ -1225,7 +1625,7 @@ const person = (personId, params = {}) => {
         const played = gamesForDay(date).find((game) => game.awayId === teamId || game.homeId === teamId);
         const opponent = played ? (played.awayId === teamId ? played.homeId : played.awayId) : opponents[index % opponents.length];
         const stat = group === 'pitching' ? pitchingLine(random, player, 1, player.pos === 'P' && random() < 0.5) : hittingLine(random, player, 1);
-        return { season: String(season), date, isHome: index % 2 === 0, isWin: random() < 0.5, opponent: { id: opponent, name: TEAMS[opponent].name }, team: { id: teamId, name: TEAMS[teamId].name }, game: { gamePk: played ? played.gamePk : 900000 + index * 10 + (teamId % 10) }, stat };
+        return { season: String(season), date, isHome: index % 2 === 0, isWin: random() < 0.5, opponent: { id: opponent, name: TEAMS[opponent].name }, team: { id: teamId, name: TEAMS[teamId].name }, game: { gamePk: played ? played.gamePk : 900000 + index * 10 + (teamId % 10) }, league: { id: 131 }, stat };
     });
     const years = [season, season - 1, season - 2, season - 3].map((year) => ({ ...seasonSplits(group, year).find((split) => split.player.id === player.id), season: String(year) }));
     const position = player.pos === 'P' ? { code: '1', abbreviation: 'P' } : { code: '9', abbreviation: player.pos };
@@ -1245,18 +1645,92 @@ const person = (personId, params = {}) => {
     };
 };
 
-/** /people/{id}/stats: por situación (statSplits) y la postemporada */
+// ------------------------------------------------------------------ Por situación, duelo (zonas e historial) y movimientos
+
+const ZONE_IDS = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '11', '12', '13', '14'];
+const tempOf = (value, low, high) => (value >= high ? 'hot' : value >= (low + high) / 2 + (high - low) / 6 ? 'warm' : value <= low ? 'cold' : value <= (low + high) / 2 - (high - low) / 6 ? 'cool' : 'lukewarm');
+
+/** Lo que le batearon a un lanzador (AVG/OBP/SLG en contra) con su línea simulada */
+const againstOf = (line) => {
+    const atBats = line.outs + line.hits;
+    const pa = atBats + line.baseOnBalls;
+    const obp = pa ? (line.hits + line.baseOnBalls) / pa : 0;
+    const slg = atBats ? (line.hits + 3 * line.homeRuns) / atBats : 0;
+    return { ...line, battersFaced: pa, plateAppearances: pa, atBats, avg: rate(line.hits, atBats), obp: rate3(obp), slg: rate3(slg), ops: rate3(obp + slg) };
+};
+
+/**
+ * /people/{id}/stats: por situación (statSplits: la ficha pide vl,vr,risp,h,a y el duelo vl,vr), zonas calientes
+ * (hotColdZones), historial contra un lanzador (vsPlayer) y la postemporada (season). Lo demás no se simula.
+ */
 const personStats = (personId, params = {}) => {
     const found = findPerson(personId);
     if (!found) throw Object.assign(new Error('not found'), { response: { status: 404 } });
+    if (params.leagueId && Number(params.leagueId) !== 131) return { stats: [] };
     const { player } = found;
     const group = params.group === 'pitching' ? 'pitching' : 'hitting';
     const random = rng(player.id * 7 + String(params.sitCodes || params.gameType || '').length);
-    const lineFor = (games) => (group === 'pitching' ? pitchingLine(random, player, games, false) : hittingLine(random, player, games));
+    const lineFor = (games) => (group === 'pitching' ? againstOf(pitchingLine(random, player, games, false)) : hittingLine(random, player, games));
     if (params.stats === 'statSplits') {
         const names = { vl: 'vs Left', vr: 'vs Right', risp: 'Scoring Position', h: 'Home', a: 'Away' };
-        return { stats: [{ splits: String(params.sitCodes || '').split(',').filter((code) => names[code]).map((code) => ({ split: { code, description: names[code] }, stat: lineFor(code === 'risp' ? 4 : 7) })) }] };
+        const season = String(params.season || new Date().getUTCFullYear());
+        const codes = String(params.sitCodes || 'vl,vr').split(',').filter((code) => names[code]);
+        return {
+            stats: [{
+                type: { displayName: 'statSplits' },
+                group: { displayName: group },
+                splits: codes.map((code) => ({ season, split: { code, description: names[code] }, league: { id: 131 }, gameType: 'R', stat: lineFor(code === 'risp' ? 4 : 7) }))
+            }]
+        };
     }
+    const extra = rng(player.id * 17 + Number(params.season || 0));
+    const pitcher = player.pos === 'P';
+    if (params.stats === 'hotColdZones') {
+        const metrics = pitcher ? ['numberOfPitches', 'battingAverage', 'onBasePlusSlugging'] : ['battingAverage', 'onBasePlusSlugging', 'exitVelocity'];
+        return {
+            stats: [{
+                type: { displayName: 'hotColdZones' },
+                splits: metrics.map((name) => ({
+                    stat: {
+                        name,
+                        zones: ZONE_IDS.map((zone) => {
+                            const inside = zone[0] === '0';
+                            if (name === 'numberOfPitches') return { zone, value: `${Math.round(between(extra, 3, inside ? 30 : 45))}.00` };
+                            if (name === 'exitVelocity') {
+                                const value = between(extra, inside ? 84 : 76, inside ? 99 : 90);
+                                return { zone, value: value.toFixed(2), temp: tempOf(value, 80, 96) };
+                            }
+                            const base = name === 'battingAverage' ? (pitcher ? 0.25 : player.avg) : (pitcher ? 0.7 : player.avg * 2.6);
+                            const value = base * between(extra, inside ? 0.6 : 0.2, inside ? 1.6 : 0.9);
+                            return { zone, value: rate3(value), temp: tempOf(value, base * 0.6, base * 1.35) };
+                        })
+                    }
+                }))
+            }]
+        };
+    }
+    if (params.stats === 'vsPlayer') {
+        const opponent = findPerson(params.opposingPlayerId);
+        if (!opponent) return { stats: [] };
+        const pa = 2 + Math.floor(extra() * 9);
+        const ab = Math.max(1, pa - 1);
+        const h = Math.round(ab * player.avg);
+        return {
+            stats: [{
+                type: { displayName: 'vsPlayer' },
+                group: { displayName: 'hitting' },
+                splits: [{
+                    season: String(new Date().getUTCFullYear() - 1),
+                    stat: { plateAppearances: pa, atBats: ab, hits: h, doubles: 0, triples: 0, homeRuns: h > 1 ? 1 : 0, baseOnBalls: pa - ab, strikeOuts: Math.round(ab * 0.25), hitByPitch: 0, sacFlies: 0, rbi: h },
+                    team: { id: found.teamId },
+                    opponent: { id: opponent.teamId },
+                    gameType: 'R'
+                }]
+            }]
+        };
+    }
+    // Repertorio, abanico y los pedidos combinados de la ficha PRO no se simulan
+    if (params.stats && params.stats !== 'season') return { stats: [] };
     return { stats: [{ splits: [{ stat: lineFor(4) }] }] };
 };
 
@@ -1300,6 +1774,12 @@ const get = async (url, params = {}) => {
         if (!game) throw Object.assign(new Error('not found'), { response: { status: 404 } });
         return buildFeed(game);
     }
+    if ((match = path.match(/^\/game\/(\d+)\/winProbability$/))) {
+        const game = findGame(match[1]);
+        if (!game) throw Object.assign(new Error('not found'), { response: { status: 404 } });
+        return winProbability(game);
+    }
+    if ((match = path.match(/^\/people\/(\d+)\/stats$/))) return personStats(match[1], params);
     if ((match = path.match(/^\/game\/(\d+)\/boxscore$/))) {
         const game = findGame(match[1]);
         if (!game) throw Object.assign(new Error('not found'), { response: { status: 404 } });
@@ -1317,10 +1797,11 @@ const get = async (url, params = {}) => {
     if (path === '/teams') return { teams: TEAM_IDS.map((id) => ({ id, name: TEAMS[id].name, abbreviation: TEAMS[id].abbreviation })) };
     if ((match = path.match(/^\/teams\/(\d+)\/roster$/))) {
         const team = roster(Number(match[1]));
-        return { roster: [...team.hitters, ...team.pitchers].map((player) => ({ person: { id: player.id, fullName: player.fullName }, jerseyNumber: String((player.id % 90) + 1), position: { abbreviation: player.pos } })) };
+        return { roster: [...team.hitters, ...team.pitchers, ...team.bench].map((player) => ({ person: { id: player.id, fullName: player.fullName }, jerseyNumber: String((player.id % 90) + 1), position: { abbreviation: player.pos } })) };
     }
     if ((match = path.match(/^\/people\/(\d+)$/))) return person(match[1], params);
-    if ((match = path.match(/^\/people\/(\d+)\/stats$/))) return personStats(match[1], params);
+    // Varios a la vez (?personIds=…): la ficha de cada uno con su juego a juego (los últimos 5 del fantasy PRO)
+    if (path === '/people') return { people: String(params.personIds || '').split(',').filter((id) => findPerson(id)).map((id) => person(id, params).people[0]) };
     if (path === '/transactions') return transactions(params);
     if ((match = path.match(/^\/league\/(\d+)$/))) {
         // La temporada pedida (?season=, la pasada del calendario PRO) o la del año en curso

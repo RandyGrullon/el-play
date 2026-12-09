@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Info, Share2, Star } from 'lucide-react';
@@ -15,7 +15,6 @@ import { TeamLogo } from '../components/ui/TeamLogo';
 import { ErrorState, OfflineState, Skeleton, waitingForNetwork } from '../components/ui/States';
 import { PullToRefresh } from '../components/common/PullToRefresh';
 import { StatsTabs } from '../components/layout/StatsTabs';
-import { StandingsTable } from '../components/pro/StandingsTable';
 import { ProBadge } from '../components/pro/ProBadge';
 import { useIsPro } from '../lib/pro';
 import { raceStatus, type RaceStatus } from '../lib/standings';
@@ -115,14 +114,34 @@ const StandingCards: React.FC<{ rows: StandingRow[]; cutoff?: number; cutoffLabe
     );
 };
 
+// Modo PRO: pantalla aparte (se carga solo si hace falta); el Lite de abajo no cambia
+const ProStandings = lazy(() => import('../components/pro/posiciones/ProStandings').then((module) => ({ default: module.ProStandings })));
+
 export const StandingsPage: React.FC = () => {
+    const pro = useIsPro();
+    if (!pro) return <LiteStandings />;
+    return (
+        <Suspense
+            fallback={
+                <div className="space-y-4 px-4 pt-5">
+                    <StatsTabs active="standings" />
+                    <Skeleton className="h-[340px] rounded-card" />
+                    <Skeleton className="h-[300px] rounded-card" />
+                </div>
+            }
+        >
+            <ProStandings />
+        </Suspense>
+    );
+};
+
+const LiteStandings: React.FC = () => {
     const { t, i18n } = useTranslation();
     const { activeLeague } = useLeague();
     const standings = useStandings(activeLeague);
     const share = useShare();
     const data = standings.data;
     const [phase, setPhase] = useState<Phase | null>(null);
-    const pro = useIsPro();
     useEffect(() => setPhase(null), [activeLeague]);
 
     const leagueName = t(`leagues.${activeLeague}.name`);
@@ -191,16 +210,12 @@ export const StandingsPage: React.FC = () => {
                         <div role="tablist" aria-label={t('standings.phase')} className="-mx-4 flex gap-2 overflow-x-auto px-4 scrollbar-none">
                             {(['regular', 'roundRobin', 'final'] as const).map(pill)}
                         </div>
-                        {pro ? (
-                            <StandingsTable rows={rows} cutoff={activePhase === 'regular' ? 4 : activePhase === 'roundRobin' ? data.roundRobinInfo?.advance ?? 2 : undefined} />
-                        ) : (
-                            <StandingCards
-                                statuses={statuses}
-                                rows={rows}
-                                cutoff={activePhase === 'regular' ? 4 : activePhase === 'roundRobin' ? data.roundRobinInfo?.advance ?? 2 : undefined}
-                                cutoffLabel={activePhase === 'regular' ? t('standings.cutRoundRobin') : t('standings.cutFinal')}
-                            />
-                        )}
+                        <StandingCards
+                            statuses={statuses}
+                            rows={rows}
+                            cutoff={activePhase === 'regular' ? 4 : activePhase === 'roundRobin' ? data.roundRobinInfo?.advance ?? 2 : undefined}
+                            cutoffLabel={activePhase === 'regular' ? t('standings.cutRoundRobin') : t('standings.cutFinal')}
+                        />
                         {activePhase === 'regular' && <RaceChart league={activeLeague} />}
                     </>
                 ) : data?.type === 'wbc' ? (
@@ -215,17 +230,13 @@ export const StandingsPage: React.FC = () => {
                                             <Share2 className="h-4 w-4" />
                                         </button>
                                     </div>
-                                    {pro ? <StandingsTable rows={poolRows} cutoff={2} /> : <StandingCards rows={poolRows} cutoff={2} cutoffLabel={t('standings.cutNext')} />}
+                                    <StandingCards rows={poolRows} cutoff={2} cutoffLabel={t('standings.cutNext')} />
                                 </section>
                             );
                         })}
                     </div>
                 ) : data?.type === 'sdc' ? (
-                    pro ? (
-                        <StandingsTable rows={data.teams} cutoff={4} />
-                    ) : (
-                        <StandingCards rows={data.teams} cutoff={4} cutoffLabel={t('standings.cutNext')} />
-                    )
+                    <StandingCards rows={data.teams} cutoff={4} cutoffLabel={t('standings.cutNext')} />
                 ) : null}
             </div>
         </PullToRefresh>

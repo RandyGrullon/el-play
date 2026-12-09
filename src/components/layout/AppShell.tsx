@@ -28,6 +28,10 @@ import { useSwipeBack } from '../../hooks/useSwipeBack';
 import { syncPush } from '../../lib/push';
 import { usePreferences } from '../../store/preferences';
 import { ErrorBoundary } from '../common/ErrorBoundary';
+import { useIsPro, useUiModeSync } from '../../lib/pro';
+import { useMotion } from '../../lib/motion';
+import { ProPlayDirector } from '../pro/animaciones/ProPlayDirector';
+import { plainClick, withViewTransition } from '../pro/animaciones/viewTransition';
 
 /** Avisa lo que suma tu equipo del Fantasy mientras la app está abierta (en cualquier página) */
 const FantasyWatcher: React.FC = () => {
@@ -53,13 +57,24 @@ const AlertsWatcher: React.FC = () => {
 };
 
 // Barra inferior flotante (diseño D): Inicio · Tabla · [En vivo] · Líderes · Más
-const BottomNav: React.FC<{ onLive: () => void; liveCount: number }> = ({ onLive, liveCount }) => {
+// `transition` (modo PRO con movimiento): el cambio de pestaña va con View Transition donde el navegador la tiene
+const BottomNav: React.FC<{ onLive: () => void; liveCount: number; transition?: boolean }> = ({ onLive, liveCount, transition = false }) => {
     const { t } = useTranslation();
     const location = useLocation();
+    const navigate = useNavigate();
     const item = (to: string, label: string, Icon: typeof Home, end = false, also: string[] = []) => (
         <NavLink
             to={to}
             end={end}
+            onClick={
+                transition
+                    ? (event) => {
+                          if (!plainClick(event) || location.pathname === to) return;
+                          event.preventDefault();
+                          withViewTransition(() => navigate(to));
+                      }
+                    : undefined
+            }
             className={({ isActive }) => `flex flex-col items-center justify-center gap-0.5 text-[11px] font-semibold ${isActive || also.some((path) => location.pathname.startsWith(path)) ? 'text-white' : 'text-nav-ink'}`}
         >
             <Icon className="h-[22px] w-[22px]" />
@@ -202,6 +217,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     const pageRef = useRef<HTMLElement>(null);
     const backdropRef = useRef<HTMLDivElement>(null);
     useSwipeBack(shellRef, pageRef, backdropRef);
+    // Modo PRO: el modo se recuerda en la cuenta (si la base lo tiene), las jugadas las anima el director y las
+    // pestañas cambian con View Transition (sin movimiento si así se eligió)
+    useUiModeSync();
+    const pro = useIsPro();
+    const motion = useMotion();
 
     useEffect(() => {
         document.documentElement.lang = i18n.language.startsWith('en') ? 'en' : 'es';
@@ -250,11 +270,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                 <UpdateToast />
                 <Toast />
             </div>
-            <BottomNav onLive={() => setLiveOpen(true)} liveCount={liveCount} />
+            <BottomNav onLive={() => setLiveOpen(true)} liveCount={liveCount} transition={pro && motion.animate} />
             <LiveSheet open={liveOpen} onClose={() => setLiveOpen(false)} />
             <InstallSheet />
             <FantasyWatcher />
             <AlertsWatcher />
+            {/* Modo PRO: las animaciones de jugada del juego abierto (en el Lite las pinta GamePage) */}
+            {pro && <ProPlayDirector />}
         </div>
         </FieldViewProvider>
     );

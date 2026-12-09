@@ -24,6 +24,12 @@ interface Preferences {
     /** Todo un poco más grande (letras, botones y tablas) */
     largeText: boolean;
     setLargeText: (on: boolean) => void;
+    /** Modo PRO: filas de las tablas (cómoda 40 px, compacta 32 px) */
+    tableDensity: TableDensity;
+    setTableDensity: (density: TableDensity) => void;
+    /** Modo PRO: columnas que se ven primero en las tablas de bateo y pitcheo (claves de pro.short) */
+    proColumns: ProColumns;
+    toggleProColumn: (group: keyof ProColumns, key: string) => void;
 }
 
 /**
@@ -53,9 +59,49 @@ const SUBSCRIBED_KEY = 'el-play-subscribed-games';
 const THEME_KEY = 'el-play-theme';
 const ANIMATIONS_KEY = 'el-play-play-animations';
 const ANIMATION_MODE_KEY = 'el-play-animation-mode';
+const DENSITY_KEY = 'el-play-pro-density';
+const COLUMNS_KEY = 'el-play-pro-columns';
 
-/** all: todas; smart: todas en los juegos de tu equipo y solo las grandes en los demás; off: ninguna */
-export type AnimationMode = 'all' | 'smart' | 'off';
+/**
+ * all: todas; smart: todas en los juegos de tu equipo y solo las grandes en los demás; off: ninguna.
+ * cine (modo PRO): todas, un 30 % más largas y con sus datos encima. En Lite se porta como «all».
+ */
+export type AnimationMode = 'all' | 'smart' | 'cine' | 'off';
+export const ANIMATION_MODES: AnimationMode[] = ['smart', 'all', 'cine', 'off'];
+
+export type TableDensity = 'comfortable' | 'compact';
+
+export interface ProColumns {
+    hitting: string[];
+    pitching: string[];
+}
+
+/** Columnas que se pueden elegir (mismas claves que pro.short de los textos) */
+export const PRO_COLUMN_CHOICES: ProColumns = {
+    hitting: ['avg', 'obp', 'slg', 'ops', 'iso', 'babip', 'kPct', 'bbPct'],
+    pitching: ['era', 'whip', 'k9', 'bb9', 'kBb', 'fip']
+};
+
+export const DEFAULT_PRO_COLUMNS: ProColumns = {
+    hitting: ['avg', 'ops', 'iso', 'babip', 'kPct'],
+    pitching: ['era', 'whip', 'fip']
+};
+
+// Lo guardado puede venir de otra versión: solo valen las claves conocidas y en su orden
+const cleanColumns = (stored: Partial<ProColumns> | null): ProColumns => {
+    const pick = (group: keyof ProColumns) => {
+        const list = Array.isArray(stored?.[group]) ? (stored![group] as string[]) : DEFAULT_PRO_COLUMNS[group];
+        return PRO_COLUMN_CHOICES[group].filter((key) => list.includes(key));
+    };
+    return { hitting: pick('hitting'), pitching: pick('pitching') };
+};
+
+const readAnimationMode = (): AnimationMode => {
+    const stored = readStorage<string | null>(ANIMATION_MODE_KEY, null);
+    if (ANIMATION_MODES.includes(stored as AnimationMode)) return stored as AnimationMode;
+    // Antes era un interruptor (sí/no): quien las había apagado las sigue teniendo apagadas
+    return readStorage<boolean>(ANIMATIONS_KEY, true) ? 'smart' : 'off';
+};
 
 const applyTheme = (theme: ThemePreference) => {
     const root = document.documentElement;
@@ -72,8 +118,7 @@ export const PreferencesProvider: React.FC<{ children: ReactNode }> = ({ childre
         return stored === null ? null : Number(stored) || null;
     });
     const [subscribedGames, setSubscribed] = useState<number[]>(() => readStorage<number[]>(SUBSCRIBED_KEY, []));
-    // Antes era un interruptor (sí/no): quien las había apagado las sigue teniendo apagadas
-    const [animationMode, setAnimationMode] = useState<AnimationMode>(() => readStorage<AnimationMode | null>(ANIMATION_MODE_KEY, null) ?? (readStorage<boolean>(ANIMATIONS_KEY, true) ? 'smart' : 'off'));
+    const [animationMode, setAnimationMode] = useState<AnimationMode>(readAnimationMode);
     const playAnimations = animationMode !== 'off';
     const [alertKinds, setAlertKinds] = useState<AlertKinds>(() => ({ ...DEFAULT_KINDS, ...readStorage<Partial<AlertKinds>>(ALERT_KINDS_KEY, {}) }));
     useEffect(() => writeStorage(ALERT_KINDS_KEY, alertKinds), [alertKinds]);
@@ -83,6 +128,8 @@ export const PreferencesProvider: React.FC<{ children: ReactNode }> = ({ childre
         writeStorage(LARGE_TEXT_KEY, largeText);
         document.documentElement.classList.toggle('text-large', largeText);
     }, [largeText]);
+    const [tableDensity, setTableDensity] = useState<TableDensity>(() => (readStorage<string | null>(DENSITY_KEY, null) === 'compact' ? 'compact' : 'comfortable'));
+    const [proColumns, setProColumns] = useState<ProColumns>(() => cleanColumns(readStorage<Partial<ProColumns> | null>(COLUMNS_KEY, null)));
 
     useEffect(() => {
         applyTheme(theme);
@@ -97,9 +144,19 @@ export const PreferencesProvider: React.FC<{ children: ReactNode }> = ({ childre
     useEffect(() => writeStorage(FAVORITE_KEY, favoriteTeamId), [favoriteTeamId]);
     useEffect(() => writeStorage(SUBSCRIBED_KEY, subscribedGames), [subscribedGames]);
     useEffect(() => writeStorage(ANIMATION_MODE_KEY, animationMode), [animationMode]);
+    useEffect(() => writeStorage(DENSITY_KEY, tableDensity), [tableDensity]);
+    useEffect(() => writeStorage(COLUMNS_KEY, proColumns), [proColumns]);
 
     const cycleTheme = useCallback(() => setTheme((current) => (current === 'system' ? 'dark' : current === 'dark' ? 'light' : 'system')), []);
     const toggleFavoriteTeam = useCallback((teamId: number) => setFavorite((current) => (current === teamId ? null : teamId)), []);
+    const toggleProColumn = useCallback(
+        (group: keyof ProColumns, key: string) =>
+            setProColumns((current) => {
+                const list = current[group].includes(key) ? current[group].filter((item) => item !== key) : [...current[group], key];
+                return cleanColumns({ ...current, [group]: list });
+            }),
+        []
+    );
 
     /** 'on' / 'off' si cambió; si no, por qué no se pudo (la pantalla lo explica) */
     const toggleGameSubscription = useCallback(
@@ -119,8 +176,27 @@ export const PreferencesProvider: React.FC<{ children: ReactNode }> = ({ childre
     );
 
     const value = useMemo(
-        () => ({ theme, setTheme, cycleTheme, favoriteTeamId, toggleFavoriteTeam, subscribedGames, toggleGameSubscription, playAnimations, animationMode, setAnimationMode, alertKinds, setAlertKind, largeText, setLargeText }),
-        [theme, cycleTheme, favoriteTeamId, toggleFavoriteTeam, subscribedGames, toggleGameSubscription, playAnimations, animationMode, alertKinds, setAlertKind, largeText]
+        () => ({
+            theme,
+            setTheme,
+            cycleTheme,
+            favoriteTeamId,
+            toggleFavoriteTeam,
+            subscribedGames,
+            toggleGameSubscription,
+            playAnimations,
+            animationMode,
+            setAnimationMode,
+            alertKinds,
+            setAlertKind,
+            largeText,
+            setLargeText,
+            tableDensity,
+            setTableDensity,
+            proColumns,
+            toggleProColumn
+        }),
+        [theme, cycleTheme, favoriteTeamId, toggleFavoriteTeam, subscribedGames, toggleGameSubscription, playAnimations, animationMode, alertKinds, setAlertKind, largeText, tableDensity, proColumns, toggleProColumn]
     );
 
     return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;

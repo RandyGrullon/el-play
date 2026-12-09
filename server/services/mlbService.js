@@ -1,4 +1,4 @@
-const { MLB_API_BASE, LEAGUES } = require('../config/constants');
+const { MLB_API_BASE, LEAGUES, TTL, isLeague } = require('../config/constants');
 const http = require('./http');
 const { getLiveFeed } = require('./liveFeed');
 const { getSeasonInfo } = require('./season');
@@ -82,7 +82,8 @@ const scheduleRange = (league, now = Date.now()) => {
 const fetchSchedule = async (leagueKey = 'lidom') => {
     const league = leagueOf(leagueKey);
     const { startDate, endDate } = scheduleRange(league);
-    const params = { sportId: league.sportId, leagueId: league.leagueId, startDate, endDate, hydrate: 'linescore,probablePitcher,decisions,team' };
+    // seriesStatus, flags y gameInfo (modo PRO: serie, no-hit y duración) vienen en la misma llamada, sin peticiones extra
+    const params = { sportId: league.sportId, leagueId: league.leagueId, startDate, endDate, hydrate: 'linescore,probablePitcher,decisions,team,seriesStatus,flags,gameInfo' };
 
     let data;
     try {
@@ -347,8 +348,49 @@ const leaderValue = (value) => {
     return Number.isFinite(parsed) ? parsed : null;
 };
 
-const loadLeaders = async (league, season) => {
-    const gameType = league.statsGameType || 'R';
+// ---------------------------------------------------------------- Líderes del modo PRO
+
+const PRO_LEADERS = 10;
+
+/** Fila de líder con el equipo resuelto (nombre, sigla, logo y colores de El Play) */
+const leaderOf = (split, rank, category, league) => ({
+    rank,
+    id: split.player?.id,
+    name: split.player?.fullName || '',
+    teamId: split.team?.id ?? null,
+    teamName: findTeam(split.team?.id, league.id)?.name || split.team?.name || '',
+    teamAbbrev: split.team ? teamAbbrev(split.team.id, league.id, split.team.abbreviation, split.team.name) : '',
+    logo: split.team ? teamLogo(split.team.id) : null,
+    color: split.team ? teamColor(split.team.id, league.id) : null,
+    color2: split.team ? teamColor2(split.team.id, league.id) : null,
+    value: split.stat?.[category.stat] ?? null
+});
+
+// Modo PRO: más números de apoyo para la tarjeta del N.º 1 («3-1 · 2.10 EFE», «5 SV en 12 J»)
+const pickExtraPro = (stat = {}, group) =>
+    group === 'pitching'
+        ? { ...pickExtra(stat, group), gs: stat.gamesStarted ?? null, sv: stat.saves ?? null, hld: stat.holds ?? null, era: stat.era ?? null, whip: stat.whip ?? null, bb: stat.baseOnBalls ?? null }
+        : { ...pickExtra(stat, group), pa: stat.plateAppearances ?? null, avg: stat.avg ?? null, obp: stat.obp ?? null, slg: stat.slg ?? null, ops: stat.ops ?? null, sb: stat.stolenBases ?? null, bb: stat.baseOnBalls ?? null };
+
+/**
+ * Top 10 del modo PRO con los empates marcados: el puesto sale del valor (los que empatan comparten puesto), porque
+ * después de quitar a los que no califican el «rank» de MLB ya no corresponde
+ */
+const proLeadersOf = (splits, category, league) => {
+    const values = splits.map((split) => leaderValue(split.stat?.[category.stat]));
+    return splits.slice(0, PRO_LEADERS).map((split, index) => ({
+        ...leaderOf(split, values.indexOf(values[index]) + 1, category, league),
+        tied: values.filter((value) => value === values[index]).length > 1,
+        extra: pickExtraPro(split.stat, category.group)
+    }));
+};
+
+/**
+ * Líderes por categoría. Sin opciones es lo de siempre (la fase de la liga, top 5). El modo PRO pide `pro`: la fase
+ * (gameType R, L o W; F, D, L o W en el Clásico), top 10 (sin ceros en las de conteo y con la misma regla de calificado),
+ * empates marcados y más números de apoyo.
+ */
+const loadLeaders = async (league, season, { gameType = league.statsGameType || 'R', pro = false } = {}) => {
     // Juegos del equipo que más ha jugado (para la regla de calificado)
     const teamGames = await http
         .mlbGet(`${MLB_API_BASE}/teams/stats`, { stats: 'season', group: 'hitting', season, sportIds: league.sportId, leagueIds: league.leagueId, gameType })
@@ -369,9 +411,20 @@ const loadLeaders = async (league, season) => {
                     order: category.order || 'desc',
                     playerPool: 'ALL'
                 });
-                const splits = (response?.stats?.[0]?.splits || [])
-                    .filter((split) => (category.qualified ? qualifiesFor(category.group, split.stat, teamGames) : (leaderValue(split.stat?.[category.stat]) ?? 0) > 0))
-                    .slice(0, 5);
+                const eligible = (response?.stats?.[0]?.splits || []).filter((split) =>
+                    category.qualified ? qualifiesFor(category.group, split.stat, teamGames) : (leaderValue(split.stat?.[category.stat]) ?? 0) > 0
+                );
+                if (pro) {
+                    return {
+                        id: category.id,
+                        group: category.group,
+                        stat: category.stat,
+                        order: category.order || 'desc',
+                        qualified: !!category.qualified,
+                        leaders: proLeadersOf(eligible, category, league)
+                    };
+                }
+                const splits = eligible.slice(0, 5);
                 return {
                     id: category.id,
                     group: category.group,
@@ -391,7 +444,7 @@ const loadLeaders = async (league, season) => {
                     }))
                 };
             } catch (error) {
-                console.warn(`[leaders] ${category.id} falló: ${error.message}`);
+                console.warn(`[leaders] ${category.id} (${gameType}) falló: ${error.message}`);
                 return { id: category.id, group: category.group, leaders: [], error: true };
             }
         })
@@ -468,6 +521,32 @@ const fetchRace = async (leagueKey = 'lidom', now = Date.now()) => {
 
 const getFeedInfo = (gamePk) => feedInfo.get(String(gamePk)) || null;
 
+// ---------------------------------------------------------------- Cachés compartidos (rutas v2 y modo PRO)
+
+/** Con juegos en vivo o por empezar en 15 min el calendario se renueva cada 5 s; si no, cada 30 s */
+const ttlForSchedule = (schedule) => {
+    const now = Date.now();
+    const busy = schedule.games.some((game) => {
+        if (game.state === 'live') return true;
+        const startsIn = new Date(game.date).getTime() - now;
+        return game.state === 'preview' && startsIn < 15 * 60 * 1000 && startsIn > -3 * 60 * 60 * 1000;
+    });
+    return busy ? TTL.SCHEDULE_LIVE : TTL.SCHEDULE_IDLE;
+};
+
+/** Calendario de −3/+7 días con la misma llave de caché que GET /v2/schedule */
+const cachedSchedule = (leagueKey = 'lidom') => {
+    const key = isLeague(leagueKey) ? leagueKey : 'lidom';
+    const { startDate, endDate } = scheduleRange(LEAGUES[key]);
+    return cached(`schedule_${key}_${startDate}_${endDate}`, (value) => ttlForSchedule(value)[0], () => fetchSchedule(key));
+};
+
+/** Posiciones del Lite con la misma llave y el mismo tiempo de caché que GET /v2/standings (y las posiciones PRO) */
+const cachedStandings = (leagueKey = 'lidom') => {
+    const key = isLeague(leagueKey) ? leagueKey : 'lidom';
+    return cached(`standings_${key}`, TTL.STANDINGS[0], () => fetchStandings(key), { staleSec: 3600 });
+};
+
 module.exports = {
     toSeries,
     poolsFromGames,
@@ -477,6 +556,12 @@ module.exports = {
     fetchStandings,
     fetchLeaders,
     fetchRace,
+    loadLeaders,
     scheduleRange,
+    ttlForSchedule,
+    cachedSchedule,
+    cachedStandings,
+    withSeasonFallback,
+    leagueOf,
     LEADER_CATEGORIES
 };

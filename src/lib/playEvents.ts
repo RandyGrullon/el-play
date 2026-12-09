@@ -1,6 +1,9 @@
 // Jugadas que disparan una animación en la pantalla del juego en vivo: se comparan dos lecturas seguidas del
 // juego y solo cuenta lo nuevo (al abrir el juego no se repite nada de lo que ya pasó).
+// El modo PRO (newPlayEvents con { pro: true }) suma a lo del Lite el lanzamiento descontrolado / passed ball, la
+// carrera que entra sin una jugada que se anime, las carreras de cada jugada y el aviso de sin hit; el Lite sigue igual.
 import type { AtBat, GameDetail, GameTeam, LeagueId, PitcherLine, Pitch, SeriesStatus } from '../types';
+import type { AnimationMode } from '../store/preferences';
 import { basesOf, basesOfMask, type Bases } from './runners';
 
 export type PlayKind =
@@ -21,7 +24,11 @@ export type PlayKind =
     | 'pitchingChange'
     | 'lead'
     | 'walkoff'
-    | 'error';
+    | 'error'
+    // Solo en el modo PRO
+    | 'wildPitch'
+    | 'run'
+    | 'noHitter';
 
 /** Persona que entra o sale (cambio de lanzador) o que roba */
 export interface PlayPerson {
@@ -90,6 +97,15 @@ export interface PlayEvent {
     lead?: { change: LeadChange; before: { away: number; home: number } };
     /** Repetición pedida desde el historial de jugadas (no está pasando ahora) */
     replay?: boolean;
+    // ---- Modo PRO
+    /** Carreras que entraron con la jugada y el marcador después (las del Lite van en `runs`) */
+    proRuns?: { count: number; away: number; home: number };
+    /** Lanzamiento descontrolado o passed ball */
+    wild?: 'wp' | 'pb';
+    /** Sin hit: entradas completas del equipo que batea sin un hit */
+    noHit?: { innings: number };
+    /** Índice de la acción dentro del turno (robo, WP, cambio) */
+    action?: number;
 }
 
 /** Tipo de out según el evento de MLB y, en los «field_out», la trayectoria del batazo (o la etiqueta de MLB) */
@@ -313,7 +329,15 @@ const walkoffAtBat = (game: GameDetail): AtBat | null => {
     return game.state === 'final' && game.home.isWinner && !!last && !last.top && last.inning >= (game.scheduledInnings || 9) ? last : null;
 };
 
-export const newPlayEvents = (prev: GameDetail | null | undefined, next: GameDetail): PlayEvent[] => {
+export interface PlayEventOptions {
+    /** Modo PRO: eventos nuevos y carreras en cada jugada */
+    pro?: boolean;
+}
+
+export const newPlayEvents = (prev: GameDetail | null | undefined, next: GameDetail, options: PlayEventOptions = {}): PlayEvent[] =>
+    options.pro ? proPlayEvents(prev, next) : litePlayEvents(prev, next);
+
+const litePlayEvents = (prev: GameDetail | null | undefined, next: GameDetail): PlayEvent[] => {
     // Solo si ya se estaba viendo este juego en vivo (un jonrón que deja en el terreno sí sale aunque el juego ya diga «final»)
     if (!prev || prev.gamePk !== next.gamePk || prev.state !== 'live') return [];
     const done = new Set(prev.atBats.filter((atBat) => atBat.complete).map((atBat) => atBat.i));
@@ -406,12 +430,12 @@ export const newPlayEvents = (prev: GameDetail | null | undefined, next: GameDet
 };
 
 /** Las que siempre salen aunque el juego no sea de tu equipo */
-const BIG: PlayKind[] = ['hr', 'k', 'inning', 'win', 'champion', 'abs', 'lead', 'walkoff'];
+const BIG: PlayKind[] = ['hr', 'k', 'inning', 'win', 'champion', 'abs', 'lead', 'walkoff', 'noHitter'];
 
-/** Filtra las animaciones según lo elegido en «Más» (en «smart», tu equipo las ve todas) */
-export const forMode = (events: PlayEvent[], mode: 'all' | 'smart' | 'off', favoriteTeamId: number | null, teamIds: number[]) => {
+/** Filtra las animaciones según lo elegido en «Más» (en «smart», tu equipo las ve todas; «cine» es «all» más largo) */
+export const forMode = (events: PlayEvent[], mode: AnimationMode, favoriteTeamId: number | null, teamIds: number[]) => {
     if (mode === 'off') return [];
-    if (mode === 'all' || (favoriteTeamId !== null && teamIds.includes(favoriteTeamId))) return events;
+    if (mode === 'all' || mode === 'cine' || (favoriteTeamId !== null && teamIds.includes(favoriteTeamId))) return events;
     return events.filter((event) => BIG.includes(event.kind));
 };
 
@@ -471,4 +495,179 @@ export const replayGate = {
     start: (state: ReplayGateState, now: number): ReplayGateState | null => (replayAllowed(state, now) ? { playing: true, readyAt: state.readyAt } : null),
     /** Terminó: empieza la pausa (si ya había terminado, no la alarga) */
     end: (state: ReplayGateState, now: number): ReplayGateState => (state.playing ? { playing: false, readyAt: now + REPLAY_COOLDOWN_MS } : state)
+};
+
+// ---------------------------------------------------------------- modo PRO
+
+/**
+ * Cola de animaciones del modo PRO: la que se está viendo (la primera) nunca se corta; de las que esperan quedan las
+ * últimas `max - 1`.
+ */
+export const enqueuePlays = (queue: PlayEvent[], fresh: PlayEvent[], max = 4): PlayEvent[] => {
+    if (!fresh.length) return queue;
+    if (!queue.length) return fresh.slice(-max);
+    return [queue[0], ...[...queue.slice(1), ...fresh].slice(-(max - 1))];
+};
+
+/**
+ * PRO: la animación de una acción dentro de un turno: las del Lite (emergente, robo, cambio de lanzador), el robo y el
+ * cambio con el índice de la acción, más el lanzamiento descontrolado y el passed ball. null si esa acción no se anima.
+ */
+const proActionEvent = (game: GameDetail, position: number, index: number): PlayEvent | null => {
+    const atBat = game.atBats[position];
+    const code = atBat?.actions[index]?.event;
+    if (code === 'wild_pitch' || code === 'passed_ball') {
+        // Lo celebra (o lo sufre) la defensa
+        const batting = atBat.top ? game.away : game.home;
+        const fielding = atBat.top ? game.home : game.away;
+        return {
+            key: `act-${atBat.i}-${index}`,
+            kind: 'wildPitch',
+            team: fielding,
+            rival: batting,
+            away: game.away,
+            home: game.home,
+            atBat,
+            inning: null,
+            wild: code === 'wild_pitch' ? 'wp' : 'pb',
+            action: index
+        };
+    }
+    const event = actionEvent(game, position, index);
+    return event && (event.kind === 'steal' || event.kind === 'pitchingChange') ? { ...event, action: index } : event;
+};
+
+/** Marcador del turno (si MLB lo trae) o el de antes */
+const proScoreOf = (atBat: AtBat | undefined, fallback: { away: number; home: number }) =>
+    atBat && atBat.away !== null && atBat.home !== null ? { away: atBat.away, home: atBat.home } : fallback;
+
+/**
+ * Eventos del modo PRO: los retos del ABS y las jugadas del Lite (con las carreras de cada una en `proRuns`) más los
+ * eventos nuevos (WP/PB, carrera sin jugada que se anime, sin hit), en el orden del juego.
+ */
+const proPlayEvents = (prev: GameDetail | null | undefined, next: GameDetail): PlayEvent[] => {
+    if (!prev || prev.gamePk !== next.gamePk || prev.state !== 'live') return [];
+    const done = new Set(prev.atBats.filter((atBat) => atBat.complete).map((atBat) => atBat.i));
+    const seenActions = new Map(prev.atBats.map((atBat) => [atBat.i, atBat.actions.length]));
+    const roles = (atBat: AtBat | null, batting: boolean, team?: GameTeam) => {
+        const top = atBat ? atBat.top : true;
+        const own = team ?? (batting === top ? next.away : next.home);
+        return { team: own, rival: own === next.away ? next.home : next.away, away: next.away, home: next.home, atBat, inning: null };
+    };
+    const ordered: { order: number; event: PlayEvent }[] = [];
+    // Marcador que ya se veía: así una carrera que entró con WP no se cuenta dos veces al cerrar el turno
+    const shown = { away: prev.away.runs, home: prev.home.runs };
+    const ordinal = (atBat: AtBat, index: number) => atBat.i * 1000 + index;
+
+    next.atBats.forEach((atBat, position) => {
+        // Acciones nuevas dentro del turno: robos, WP/PB, cambios de lanzador y emergentes
+        atBat.actions.forEach((_action, index) => {
+            if (index < (seenActions.get(atBat.i) ?? 0)) return;
+            const event = proActionEvent(next, position, index);
+            if (event) ordered.push({ order: ordinal(atBat, index), event });
+        });
+
+        if (!atBat.complete || done.has(atBat.i)) return;
+        // Carreras de esta jugada: lo que subió el marcador sobre lo que ya se veía
+        const previous = proScoreOf(
+            next.atBats
+                .slice(0, position)
+                .reverse()
+                .find((other) => other.complete),
+            { away: 0, home: 0 }
+        );
+        const after = proScoreOf(atBat, previous);
+        const side = atBat.top ? 'away' : 'home';
+        const scored = Math.max(0, after[side] - Math.max(previous[side], shown[side]));
+        shown.away = Math.max(shown.away, after.away);
+        shown.home = Math.max(shown.home, after.home);
+        const proRuns = scored > 0 ? { count: scored, away: after.away, home: after.home } : undefined;
+
+        // El resultado como en el Lite (hit, jonrón, ponche, out, base por bolas, error); si no se anima pero entraron
+        // carreras, la carrera
+        const result = atBatEvent(next, atBat, null) ?? (proRuns ? { key: `ab-${atBat.i}`, kind: 'run' as const, ...roles(atBat, true) } : null);
+        if (result) ordered.push({ order: ordinal(atBat, 999), event: proRuns ? { ...result, proRuns } : result });
+    });
+
+    // Carreras que entraron sin cerrar un turno (WP, PB, robo de home, balk): «+1» con el marcador nuevo
+    (['away', 'home'] as const).forEach((side) => {
+        const extra = next[side].runs - shown[side];
+        if (extra <= 0) return;
+        const current = next.atBats[next.atBats.length - 1] ?? null;
+        ordered.push({
+            order: Number.MAX_SAFE_INTEGER - 2,
+            event: { key: `run-${side}-${next[side].runs}`, kind: 'run', ...roles(current, true, next[side]), proRuns: { count: extra, away: next.away.runs, home: next.home.runs } }
+        });
+    });
+
+    // Los retos del ABS van antes, como en el Lite (en el PRO los pinta la animación del Lite)
+    const events = [...absEvents(prev, next), ...ordered.sort((a, b) => a.order - b.order).map((item) => item.event)];
+
+    // Final o fin de media entrada (igual que en el Lite, pero el dejado en el terreno es la victoria de siempre, como en
+    // la app) y, desde la 5.ª, el aviso de sin hit
+    for (const event of litePlayEvents(prev, next)) {
+        if (event.kind === 'walkoff') {
+            events.push({ ...event, kind: 'win', atBat: null });
+            continue;
+        }
+        if (event.kind !== 'win' && event.kind !== 'champion' && event.kind !== 'inning') continue;
+        events.push(event);
+        if (event.kind !== 'inning' || !event.inning || event.inning.n < 5 || next.state !== 'live') continue;
+        const batting = event.inning.isTop ? next.away : next.home;
+        if (batting.hits !== 0) continue;
+        events.push({
+            key: `nohit-${event.inning.n}-${event.inning.isTop ? 'top' : 'bottom'}`,
+            kind: 'noHitter',
+            team: batting === next.away ? next.home : next.away,
+            rival: batting,
+            away: next.away,
+            home: next.home,
+            atBat: null,
+            inning: event.inning,
+            noHit: { innings: event.inning.n }
+        });
+    }
+    return events;
+};
+
+// ---------------------------------------------------------------- «Te lo perdiste»
+
+export interface MissedSummary {
+    gamePk: number | null;
+    /** Carreras de cada equipo mientras no se miraba */
+    runs: { away: number; home: number };
+    /** Jonrones (con la distancia si MLB la midió) */
+    homers: { batter: string; teamId: number; dist: number | null }[];
+    /** Cambios de lanzador */
+    pitchingChanges: number;
+    /** Turnos que terminaron, en orden */
+    plays: AtBat[];
+    /** El juego terminó en ese rato */
+    final: boolean;
+}
+
+/**
+ * Lo que pasó entre la última lectura antes de irse al segundo plano y la primera al volver. null si no pasó nada
+ * (o si es otro juego). Reemplaza repetir las animaciones viejas.
+ */
+export const missedSummary = (before: GameDetail | null | undefined, after: GameDetail): MissedSummary | null => {
+    if (!before || before.gamePk !== after.gamePk || before.state === 'final') return null;
+    const done = new Set(before.atBats.filter((atBat) => atBat.complete).map((atBat) => atBat.i));
+    const plays = after.atBats.filter((atBat) => atBat.complete && !done.has(atBat.i));
+    const seenActions = new Map(before.atBats.map((atBat) => [atBat.i, atBat.actions.length]));
+    const pitchingChanges = after.atBats.reduce(
+        (count, atBat) => count + atBat.actions.filter((action, index) => index >= (seenActions.get(atBat.i) ?? 0) && action.event === 'pitching_substitution').length,
+        0
+    );
+    const runs = { away: Math.max(0, after.away.runs - before.away.runs), home: Math.max(0, after.home.runs - before.home.runs) };
+    const homers = plays
+        .filter((atBat) => atBat.event === 'home_run')
+        .map((atBat) => ({
+            batter: atBat.batter.name,
+            teamId: (atBat.top ? after.away : after.home).id,
+            dist: [...atBat.pitches].reverse().find((pitch) => pitch.hit?.dist)?.hit?.dist ?? null
+        }));
+    const final = after.state === 'final';
+    if (!plays.length && !pitchingChanges && !runs.away && !runs.home && !final) return null;
+    return { gamePk: after.gamePk, runs, homers, pitchingChanges, plays, final };
 };

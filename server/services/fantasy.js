@@ -294,9 +294,12 @@ const rulesOf = (day, league, frozen) => {
     };
 };
 
-/** Calendario de los 10 días anteriores y el día, con los abridores probables y las alineaciones si MLB las tiene */
+/**
+ * Calendario de los 10 días anteriores y el día, con los abridores probables y las alineaciones si MLB las tiene; también
+ * las decisiones (G/P/SV) para el modo PRO
+ */
 const scheduleOf = async (league, day) => {
-    const params = { sportId: league.sportId, leagueId: league.leagueId, startDate: shiftDay(day, -10), endDate: day, hydrate: 'team,linescore,probablePitcher,lineups' };
+    const params = { sportId: league.sportId, leagueId: league.leagueId, startDate: shiftDay(day, -10), endDate: day, hydrate: 'team,linescore,probablePitcher,lineups,decisions' };
     try {
         return await http.mlbGet(`${MLB_API_BASE}/schedule`, params);
     } catch (error) {

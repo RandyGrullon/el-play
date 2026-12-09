@@ -63,8 +63,37 @@ export interface ScheduleGame {
         runners: Runners;
         batter: PersonRef | null;
         pitcher: PersonRef | null;
+        /** En espera y en el hoyo (modo PRO) */
+        onDeck?: PersonRef | null;
+        inHole?: PersonRef | null;
     } | null;
     decisions: { winner: PersonRef | null; loser: PersonRef | null; save: PersonRef | null } | null;
+    // Modo PRO (opcionales: null si MLB no los manda)
+    /** 'Y' doble juego, 'S' doble con boletos separados; null si no es doble */
+    doubleHeader?: 'Y' | 'S' | null;
+    /** 1 o 2 en un doble juego */
+    gameNumber?: number | null;
+    seriesGameNumber?: number | null;
+    gamesInSeries?: number | null;
+    /** «Si es necesario» (finales) */
+    ifNecessary?: boolean;
+    dayNight?: 'day' | 'night' | null;
+    /** Motivo de demora o posposición («Rain») */
+    reason?: string | null;
+    series?: SeriesStatus | null;
+    flags?: { noHitter: boolean; perfectGame: boolean } | null;
+    gameInfo?: { firstPitch: string | null; durationMin: number | null; delayMin: number | null } | null;
+    /** Pizarra por entradas con R/H/E/LOB ([] antes de empezar) */
+    innings?: { n: number; away: LineHalf; home: LineHalf }[];
+    totals?: { away: LineHalf; home: LineHalf } | null;
+}
+
+/** Carreras, hits, errores y quedados en base de una mitad de entrada o del juego */
+export interface LineHalf {
+    r: number | null;
+    h: number | null;
+    e: number | null;
+    lob: number | null;
 }
 
 export interface Schedule {
@@ -307,6 +336,8 @@ export interface StandingRow {
     extraInning?: { wins: number; losses: number } | null;
     /** La liga ya lo marca como clasificado */
     clinched?: boolean;
+    /** Diferencia de carreras de los grupos del Clásico (calculada con sus juegos) */
+    runDiff?: number;
 }
 
 interface SeasonInfo {

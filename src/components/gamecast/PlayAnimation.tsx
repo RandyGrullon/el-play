@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { RotateCcw } from 'lucide-react';
 import type { OutVariant, PlayEvent } from '../../lib/playEvents';
+import { useIsPro } from '../../lib/pro';
 import { inkOn } from './GameHero';
 import { PlayerPhoto } from '../ui/PlayerPhoto';
 import { HomeRunFlight, homeRunFlightMs } from './HomeRunFlight';
@@ -15,6 +16,7 @@ import { surname } from '../../lib/format';
 // tocarlas y no tapan la barra de abajo. Con «menos movimiento» en el sistema solo aparecen y desaparecen. La
 // repetición de una jugada del historial sale encima de la hoja abierta y con la etiqueta «Repetición».
 
+// Las que solo salen en el modo PRO (WP/PB, carrera, sin hit) no llegan al Lite; si alguna llegara, dura como un hit
 const HOLD: Record<PlayEvent['kind'], number> = {
     inning: 2800,
     k: 2300,
@@ -33,7 +35,10 @@ const HOLD: Record<PlayEvent['kind'], number> = {
     pitchingChange: 3000,
     lead: 2800,
     walkoff: 4300,
-    error: 2120
+    error: 2120,
+    wildPitch: 2120,
+    run: 2120,
+    noHitter: 2800
 };
 
 // Reto del ABS: la zona en pies (vista del receptor) dentro de un cuadro de 200×250, centrada (0,9 pies en y = 226)
@@ -89,7 +94,29 @@ const Logo: React.FC<{ src: string; className: string }> = ({ src, className }) 
     <img src={src} alt="" className={className} onError={(event) => (event.currentTarget.style.visibility = 'hidden')} />
 );
 
+/**
+ * La animación de jugada de GamePage. En el modo PRO las jugadas las anima el director de AppShell
+ * (components/pro/animaciones/ProPlayDirector) con datos reales y su propia cola, así que aquí solo se pasa la cola.
+ */
 export const PlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void }> = ({ event, onDone }) => {
+    const pro = useIsPro();
+    return pro ? <HandOff onDone={onDone} /> : <LitePlayAnimation event={event} onDone={onDone} />;
+};
+
+const HandOff: React.FC<{ onDone: () => void }> = ({ onDone }) => {
+    const done = useRef(onDone);
+    done.current = onDone;
+    useEffect(() => {
+        done.current();
+    }, []);
+    return null;
+};
+
+/**
+ * La animación del Lite (también la usa el PRO en fin de entrada, emergentes, retos del ABS, victoria y campeonato).
+ * `timed` lo pide el PRO; ya no cambia nada: el confeti siempre avanza por tiempo (igual a 60 y a 120 Hz).
+ */
+export const LitePlayAnimation: React.FC<{ event: PlayEvent; onDone: () => void; timed?: boolean }> = ({ event, onDone }) => {
     const { t } = useTranslation();
     const root = useRef<HTMLDivElement>(null);
     const canvas = useRef<HTMLCanvasElement>(null);

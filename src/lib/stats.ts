@@ -2,6 +2,7 @@
 // Los puntos de fantasy vienen calculados del servidor con la misma regla del juego.
 import { useQuery } from '@tanstack/react-query';
 import { ApiError } from './api';
+import { battingAdvanced, eraPlusOf, opsPlusOf, pitchingAdvanced } from './advanced';
 import type { LeagueId } from '../types';
 
 export interface HittingLine {
@@ -215,7 +216,135 @@ export const useTransactions = (league: LeagueId) =>
         retry
     });
 
-// ---------------------------------------------------------------- orden de la tabla
+// ---------------------------------------------------------------- catálogo de columnas (Lite y PRO)
+
+/**
+ * Promedios de la liga para las cifras que se comparan con ella (OPS+, EFE+) y la constante FIP de la liga.
+ * Salen de /api/v2/pro/team-stats; sin ellos esas columnas quedan en «—» (no se inventa el promedio).
+ */
+export interface StatContext {
+    obp: number | null;
+    slg: number | null;
+    era: number | null;
+    fipConstant: number | null;
+}
+
+/** Una columna de estadística: cómo se lee, cómo se escribe y si menos es mejor */
+export interface StatColumn {
+    key: string;
+    /** Valor para ordenar y para el percentil (null = va al final y no cuenta) */
+    value: (row: PlayerRow, ctx?: StatContext | null) => number | null;
+    /** Cómo se escribe en la tabla */
+    show: (row: PlayerRow, ctx?: StatContext | null) => string;
+    /** Menos es mejor (EFE, WHIP, K% del bateador…) */
+    asc?: boolean;
+    /** Promedios: solo cuentan quienes tienen turnos o entradas suficientes */
+    rate?: boolean;
+    /** Volumen o contexto (J, IP, BE, G-P): va sin color de percentil */
+    neutral?: boolean;
+}
+
+const num = (value: string | undefined | null) => {
+    const parsed = parseFloat(String(value ?? ''));
+    return Number.isFinite(parsed) ? parsed : null;
+};
+
+const fmt = (value: number) => String(Math.round(value * 10) / 10);
+const dash = (value: number | null, write: (value: number) => string) => (value === null || !Number.isFinite(value) ? '—' : write(value));
+
+// Cuentas de bateo y pitcheo: se escriben igual que en el Lite («0» si no hay línea)
+const hitCount = (key: keyof HittingLine, asc = false): StatColumn => ({ key, value: (r) => (r.hitting ? (r.hitting[key] as number | undefined) ?? null : null), show: (r) => String((r.hitting?.[key] as number | undefined) ?? 0), asc });
+const pitchCount = (key: keyof PitchingLine, asc = false): StatColumn => ({ key, value: (r) => (r.pitching ? (r.pitching[key] as number | undefined) ?? null : null), show: (r) => String((r.pitching?.[key] as number | undefined) ?? 0), asc });
+// Cifras calculadas con la línea completa (advanced.ts): ISO, BABIP, K%, FIP…
+const hitCalc = (key: string, calc: (h: HittingLine) => number | null, write: (value: number) => string, extra: Partial<StatColumn> = {}): StatColumn => ({
+    key,
+    value: (r) => (r.hitting ? calc(r.hitting) : null),
+    show: (r) => dash(r.hitting ? calc(r.hitting) : null, write),
+    rate: true,
+    ...extra
+});
+const pitchCalc = (key: string, calc: (p: PitchingLine, ctx?: StatContext | null) => number | null, write: (value: number) => string, extra: Partial<StatColumn> = {}): StatColumn => ({
+    key,
+    value: (r, ctx) => (r.pitching ? calc(r.pitching, ctx) : null),
+    show: (r, ctx) => dash(r.pitching ? calc(r.pitching, ctx) : null, write),
+    rate: true,
+    ...extra
+});
+
+const rate3 = (value: number) => value.toFixed(3).replace(/^0(?=\.)/, '');
+const dec = (digits: number) => (value: number) => value.toFixed(digits);
+const pct1 = (value: number) => `${(value * 100).toFixed(1)}%`;
+const whole = (value: number) => String(Math.round(value));
+
+export const STAT_COLUMNS: Record<'B' | 'P', Record<string, StatColumn>> = {
+    B: {
+        pts: { key: 'pts', value: (r) => r.pts, show: (r) => fmt(r.pts) },
+        ppg: { key: 'ppg', value: (r) => (r.g ? r.ppg : null), show: (r) => fmt(r.ppg) },
+        g: { ...hitCount('g'), neutral: true },
+        pa: { ...hitCount('pa'), neutral: true },
+        ab: { ...hitCount('ab'), neutral: true },
+        h: hitCount('h'),
+        d: hitCount('d'),
+        t: hitCount('t'),
+        hr: hitCount('hr'),
+        rbi: hitCount('rbi'),
+        r: hitCount('r'),
+        bb: hitCount('bb'),
+        k: hitCount('k', true),
+        sb: hitCount('sb'),
+        cs: hitCount('cs', true),
+        gidp: hitCount('gidp', true),
+        avg: { key: 'avg', value: (r) => num(r.hitting?.avg), show: (r) => r.hitting?.avg ?? '—', rate: true },
+        obp: { key: 'obp', value: (r) => num(r.hitting?.obp), show: (r) => r.hitting?.obp ?? '—', rate: true },
+        slg: { key: 'slg', value: (r) => num(r.hitting?.slg), show: (r) => r.hitting?.slg ?? '—', rate: true },
+        ops: { key: 'ops', value: (r) => num(r.hitting?.ops), show: (r) => r.hitting?.ops ?? '—', rate: true },
+        opsPlus: {
+            key: 'opsPlus',
+            value: (r, ctx) => (ctx ? opsPlusOf(num(r.hitting?.obp), num(r.hitting?.slg), ctx) : null),
+            show: (r, ctx) => dash(ctx ? opsPlusOf(num(r.hitting?.obp), num(r.hitting?.slg), ctx) : null, whole),
+            rate: true
+        },
+        iso: hitCalc('iso', (h) => battingAdvanced(h).iso, rate3),
+        babip: hitCalc('babip', (h) => battingAdvanced(h).babip, rate3),
+        kPct: hitCalc('kPct', (h) => battingAdvanced(h).kPct, pct1, { asc: true }),
+        bbPct: hitCalc('bbPct', (h) => battingAdvanced(h).bbPct, pct1),
+        bbK: hitCalc('bbK', (h) => battingAdvanced(h).bbK, dec(2)),
+        abHr: hitCalc('abHr', (h) => battingAdvanced(h).abHr, dec(1), { asc: true }),
+        xbh: { key: 'xbh', value: (r) => (r.hitting ? battingAdvanced(r.hitting).xbh : null), show: (r) => (r.hitting ? String(battingAdvanced(r.hitting).xbh) : '—') },
+        sbPct: hitCalc('sbPct', (h) => battingAdvanced(h).sbPct, (value) => `${Math.round(value * 100)}%`)
+    },
+    P: {
+        pts: { key: 'pts', value: (r) => r.pts, show: (r) => fmt(r.pts) },
+        ppg: { key: 'ppg', value: (r) => (r.g ? r.ppg : null), show: (r) => fmt(r.ppg) },
+        g: { ...pitchCount('g'), neutral: true },
+        gs: { ...pitchCount('gs'), neutral: true },
+        ip: { key: 'ip', value: (r) => r.pitching?.outs ?? null, show: (r) => r.pitching?.ip ?? '0.0', neutral: true },
+        wl: { key: 'wl', value: (r) => (r.pitching ? r.pitching.w - r.pitching.l : null), show: (r) => (r.pitching ? `${r.pitching.w}-${r.pitching.l}` : '—'), neutral: true },
+        bf: { ...pitchCount('bf'), neutral: true },
+        w: pitchCount('w'),
+        l: pitchCount('l', true),
+        sv: pitchCount('sv'),
+        hld: pitchCount('hld'),
+        k: pitchCount('k'),
+        bb: pitchCount('bb', true),
+        h: pitchCount('h', true),
+        hr: pitchCount('hr', true),
+        er: pitchCount('er', true),
+        era: { key: 'era', value: (r) => num(r.pitching?.era), show: (r) => r.pitching?.era ?? '—', asc: true, rate: true },
+        whip: { key: 'whip', value: (r) => num(r.pitching?.whip), show: (r) => r.pitching?.whip ?? '—', asc: true, rate: true },
+        eraPlus: pitchCalc('eraPlus', (p, ctx) => (ctx ? eraPlusOf(num(p.era), ctx.era) : null), whole),
+        fip: pitchCalc('fip', (p, ctx) => (ctx && ctx.fipConstant !== null ? pitchingAdvanced(p, ctx.fipConstant).fip : null), dec(2), { asc: true }),
+        k9: pitchCalc('k9', (p) => pitchingAdvanced(p).k9, dec(1)),
+        bb9: pitchCalc('bb9', (p) => pitchingAdvanced(p).bb9, dec(1), { asc: true }),
+        h9: pitchCalc('h9', (p) => pitchingAdvanced(p).h9, dec(1), { asc: true }),
+        hr9: pitchCalc('hr9', (p) => pitchingAdvanced(p).hr9, dec(2), { asc: true }),
+        kBb: pitchCalc('kBb', (p) => pitchingAdvanced(p).kBb, dec(2)),
+        kPct: pitchCalc('kPct', (p) => pitchingAdvanced(p).kPct, pct1),
+        bbPct: pitchCalc('bbPct', (p) => pitchingAdvanced(p).bbPct, pct1, { asc: true })
+    }
+};
+
+// ---------------------------------------------------------------- orden de la tabla (Lite)
 
 export type SortKey = 'pts' | 'ppg' | 'avg' | 'hr' | 'rbi' | 'h' | 'sb' | 'ops' | 'era' | 'k' | 'w' | 'sv' | 'whip' | 'ip';
 
@@ -230,42 +359,34 @@ export interface SortOption {
     rate?: boolean;
 }
 
-const num = (value: string | undefined | null) => {
-    const parsed = parseFloat(String(value ?? ''));
-    return Number.isFinite(parsed) ? parsed : null;
+const sortOf = (role: 'B' | 'P', key: SortKey): SortOption => {
+    const column = STAT_COLUMNS[role][key];
+    return { key, value: (row) => column.value(row), show: (row) => column.show(row), ...(column.asc ? { asc: true } : null), ...(column.rate ? { rate: true } : null) };
 };
 
-const fmt = (value: number) => String(Math.round(value * 10) / 10);
-
+// Las píldoras de orden del Lite: salen del mismo catálogo que la tabla PRO
 export const SORTS: Record<'B' | 'P', SortOption[]> = {
-    B: [
-        { key: 'pts', value: (r) => r.pts, show: (r) => fmt(r.pts) },
-        { key: 'ppg', value: (r) => (r.g ? r.ppg : null), show: (r) => fmt(r.ppg) },
-        { key: 'avg', value: (r) => num(r.hitting?.avg), show: (r) => r.hitting?.avg ?? '—', rate: true },
-        { key: 'hr', value: (r) => r.hitting?.hr ?? null, show: (r) => String(r.hitting?.hr ?? 0) },
-        { key: 'rbi', value: (r) => r.hitting?.rbi ?? null, show: (r) => String(r.hitting?.rbi ?? 0) },
-        { key: 'h', value: (r) => r.hitting?.h ?? null, show: (r) => String(r.hitting?.h ?? 0) },
-        { key: 'sb', value: (r) => r.hitting?.sb ?? null, show: (r) => String(r.hitting?.sb ?? 0) },
-        { key: 'ops', value: (r) => num(r.hitting?.ops), show: (r) => r.hitting?.ops ?? '—', rate: true }
-    ],
-    P: [
-        { key: 'pts', value: (r) => r.pts, show: (r) => fmt(r.pts) },
-        { key: 'ppg', value: (r) => (r.g ? r.ppg : null), show: (r) => fmt(r.ppg) },
-        { key: 'era', value: (r) => num(r.pitching?.era), show: (r) => r.pitching?.era ?? '—', asc: true, rate: true },
-        { key: 'k', value: (r) => r.pitching?.k ?? null, show: (r) => String(r.pitching?.k ?? 0) },
-        { key: 'w', value: (r) => r.pitching?.w ?? null, show: (r) => String(r.pitching?.w ?? 0) },
-        { key: 'sv', value: (r) => r.pitching?.sv ?? null, show: (r) => String(r.pitching?.sv ?? 0) },
-        { key: 'whip', value: (r) => num(r.pitching?.whip), show: (r) => r.pitching?.whip ?? '—', asc: true, rate: true },
-        { key: 'ip', value: (r) => r.pitching?.outs ?? null, show: (r) => r.pitching?.ip ?? '0.0' }
-    ]
+    B: (['pts', 'ppg', 'avg', 'hr', 'rbi', 'h', 'sb', 'ops'] as SortKey[]).map((key) => sortOf('B', key)),
+    P: (['pts', 'ppg', 'era', 'k', 'w', 'sv', 'whip', 'ip'] as SortKey[]).map((key) => sortOf('P', key))
 };
+
+// ---------------------------------------------------------------- calificados (una sola regla para toda la app)
+
+/** Juegos del equipo que más ha jugado (la base de la regla de calificado) */
+export const teamGamesOf = (players: Pick<PlayerRow, 'hitting'>[]) => Math.max(0, ...players.map((row) => row.hitting?.g ?? 0));
+
+/** Apariciones mínimas de un bateador calificado: 2 por juego del equipo (y al menos 5) */
+export const minPlateAppearances = (teamGames: number) => Math.max(5, Math.floor(teamGames * 2));
+
+/** Outs mínimos de un lanzador para los promedios del Lite (EFE, WHIP): 0,8 entradas por juego (y al menos 3 entradas) */
+export const minOutsPitched = (teamGames: number) => Math.max(9, Math.floor(teamGames * 0.8 * 3));
 
 /**
  * Mínimo para entrar en los promedios: 2 apariciones por juego del equipo que más ha jugado (y al menos 5) para bateo,
  * 0,8 entradas por juego (y al menos 3) para pitcheo. Así un 1-1 no sale primero en AVG ni en BABIP.
  */
 export const qualifies = (row: PlayerRow, teamGames: number) =>
-    row.role === 'P' ? (row.pitching?.outs ?? 0) >= Math.max(9, Math.floor(teamGames * 0.8 * 3)) : (row.hitting?.pa ?? 0) >= Math.max(5, Math.floor(teamGames * 2));
+    row.role === 'P' ? (row.pitching?.outs ?? 0) >= minOutsPitched(teamGames) : (row.hitting?.pa ?? 0) >= minPlateAppearances(teamGames);
 
 export const sortPlayers = (rows: PlayerRow[], option: SortOption, teamGames: number) => {
     const ranked = rows.map((row) => ({ row, value: option.rate && !qualifies(row, teamGames) ? null : option.value(row) }));

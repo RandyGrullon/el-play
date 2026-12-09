@@ -14,9 +14,12 @@ import { BottomSheet } from '../components/ui/BottomSheet';
 import { EmptyState, ErrorState, OfflineState, waitingForNetwork } from '../components/ui/States';
 import { PullToRefresh } from '../components/common/PullToRefresh';
 import { InstallBanner, InstallIconButton } from '../components/install/InstallCard';
+import { useIsPro } from '../lib/pro';
 
 // Solo se baja si el usuario quiere jugar mientras no hay juegos
 const MiniGame = lazy(() => import('../components/game/MiniGame'));
+// La portada PRO va aparte: el Lite (bundle principal) no la carga
+const ProPortada = lazy(() => import('../components/pro/portada/ProPortada').then((module) => ({ default: module.ProPortada })));
 
 const ORDER = { live: 0, preview: 1, final: 2 } as const;
 const DAY = 86400000;
@@ -103,6 +106,7 @@ export const GamesPage: React.FC = () => {
     const [team, setTeam] = useState<number | null>(null);
     const [playing, setPlaying] = useState(false);
     const [leagueOpen, setLeagueOpen] = useState(false);
+    const pro = useIsPro();
 
     useEffect(() => {
         setSelected(null);
@@ -146,6 +150,15 @@ export const GamesPage: React.FC = () => {
         [days, day, byDay, team]
     );
     const leagueName = t(`leagues.${activeLeague}.name`);
+
+    // Modo PRO: la portada del diseño PRO con los mismos datos y el mismo día y equipo elegidos
+    if (pro) {
+        return (
+            <Suspense fallback={<div className="px-4 pt-5"><div className="skeleton h-[420px] rounded-card" /></div>}>
+                <ProPortada schedule={schedule} byDay={byDay} days={days} today={today} day={day} timeZone={timeZone} onSelectDay={setSelected} team={team} onSelectTeam={setTeam} />
+            </Suspense>
+        );
+    }
 
     return (
         <PullToRefresh onRefresh={async () => { await schedule.refetch(); }}>

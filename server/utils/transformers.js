@@ -532,12 +532,33 @@ const transformGame = (feed) => {
     };
 };
 
+// Una mitad de entrada (o el total) de la pizarra: carreras, hits, errores y quedados en base
+const lineHalf = (half) => ({ r: half?.runs ?? null, h: half?.hits ?? null, e: half?.errors ?? null, lob: half?.leftOnBase ?? null });
+
+/** Estado de la serie del calendario (hydrate=seriesStatus); misma forma que GameDetail.series */
+const scheduleSeries = (game) => {
+    const status = game.seriesStatus;
+    if (!status) return null;
+    return {
+        name: status.description || game.seriesDescription || null,
+        game: int(status.gameNumber),
+        total: int(status.totalGames),
+        over: !!status.isOver,
+        tied: !!status.isTied,
+        leaderId: status.winningTeam?.id ?? null,
+        wins: status.wins ?? 0,
+        losses: status.losses ?? 0,
+        championship: game.gameType === 'W' || /championship game/i.test(game.description || '')
+    };
+};
+
 /** Un juego del endpoint /schedule (hydrate=linescore,probablePitcher,decisions) → tarjeta del calendario. */
 const transformScheduleGame = (game, leagueKey) => {
     const state = gameState(game.status);
     const linescore = game.linescore || {};
     const offense = linescore.offense || {};
     const defense = linescore.defense || {};
+    const info = game.gameInfo || null;
 
     const side = (key) => {
         const source = game.teams?.[key] || {};
@@ -593,13 +614,31 @@ const transformScheduleGame = (game, leagueKey) => {
                     outs: linescore.outs ?? 0,
                     runners: { first: !!offense.first, second: !!offense.second, third: !!offense.third },
                     batter: person(offense.batter),
-                    pitcher: person(defense.pitcher)
+                    pitcher: person(defense.pitcher),
+                    onDeck: person(offense.onDeck),
+                    inHole: person(offense.inHole)
                 }
                 : null,
         decisions: game.decisions
             ? { winner: person(game.decisions.winner), loser: person(game.decisions.loser), save: person(game.decisions.save) }
-            : null
+            : null,
+        // Modo PRO: lo que MLB manda si el calendario se pide con hydrate=seriesStatus,flags,gameInfo.
+        // Todo es opcional: si no llega queda en null (o [] la pizarra) y el Lite no lo usa.
+        doubleHeader: game.doubleHeader === 'Y' || game.doubleHeader === 'S' ? game.doubleHeader : null,
+        gameNumber: int(game.gameNumber),
+        seriesGameNumber: int(game.seriesGameNumber),
+        gamesInSeries: int(game.gamesInSeries),
+        ifNecessary: game.ifNecessary === 'Y',
+        dayNight: game.dayNight || null,
+        reason: game.status?.reason || null,
+        series: scheduleSeries(game),
+        flags: game.flags ? { noHitter: !!game.flags.noHitter, perfectGame: !!game.flags.perfectGame } : null,
+        gameInfo: info
+            ? { firstPitch: info.firstPitch || null, durationMin: int(info.gameDurationMinutes), delayMin: int(info.delayDurationMinutes) }
+            : null,
+        innings: state === 'preview' ? [] : (linescore.innings || []).map((inning) => ({ n: inning.num, away: lineHalf(inning.away), home: lineHalf(inning.home) })),
+        totals: state !== 'preview' && linescore.teams ? { away: lineHalf(linescore.teams.away), home: lineHalf(linescore.teams.home) } : null
     };
 };
 
-module.exports = { transformGame, transformScheduleGame, transformGameData: transformGame, gameState, uniqueGames, classifyPitch };
+module.exports = { transformGame, transformScheduleGame, transformGameData: transformGame, gameState, uniqueGames, classifyPitch, lineHalf, scheduleSeries, num, int };

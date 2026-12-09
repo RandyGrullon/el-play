@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { Suspense, lazy, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { Info, Share2 } from 'lucide-react';
@@ -15,6 +15,7 @@ import { ErrorState, OfflineState, Skeleton, waitingForNetwork } from '../compon
 import { PullToRefresh } from '../components/common/PullToRefresh';
 import { StatsTabs } from '../components/layout/StatsTabs';
 import { ProBadge } from '../components/pro/ProBadge';
+import { useIsPro } from '../lib/pro';
 
 const detailOf = (leader: Leader, t: (key: string, options?: Record<string, unknown>) => string) => {
     const extra = leader.extra || {};
@@ -119,7 +120,28 @@ const CategoryCarousel: React.FC<{ data: Leaders; group: 'hitting' | 'pitching';
     );
 };
 
+// Modo PRO: pantalla aparte (se carga solo si hace falta); el Lite de abajo no cambia
+const ProLeaders = lazy(() => import('../components/pro/lideres/ProLeaders').then((module) => ({ default: module.ProLeaders })));
+
 export const LeadersPage: React.FC = () => {
+    const pro = useIsPro();
+    if (!pro) return <LiteLeaders />;
+    return (
+        <Suspense
+            fallback={
+                <div className="space-y-4 px-4 pt-5">
+                    <StatsTabs active="leaders" />
+                    <Skeleton className="h-[360px] rounded-card" />
+                    <Skeleton className="h-[420px] rounded-card" />
+                </div>
+            }
+        >
+            <ProLeaders />
+        </Suspense>
+    );
+};
+
+const LiteLeaders: React.FC = () => {
     const { t } = useTranslation();
     const { activeLeague } = useLeague();
     const leaders = useLeaders(activeLeague);

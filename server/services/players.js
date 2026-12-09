@@ -76,6 +76,35 @@ const pitchingOf = (s = {}) => ({
     whip: s.whip ?? '-.--'
 });
 
+// Modo PRO: la línea completa (lo de arriba más lo que MLB manda y la app no usaba). El Lite sigue con la resumida.
+const hittingPro = (s = {}) => ({
+    ...hittingOf(s),
+    ibb: s.intentionalWalks ?? 0,
+    sh: s.sacBunts ?? 0,
+    go: s.groundOuts ?? 0,
+    ao: s.airOuts ?? 0,
+    np: s.numberOfPitches ?? 0,
+    lob: s.leftOnBase ?? 0
+});
+
+const pitchingPro = (s = {}) => ({
+    ...pitchingOf(s),
+    r: s.runs ?? 0,
+    ibb: s.intentionalWalks ?? 0,
+    cg: s.completeGames ?? 0,
+    sho: s.shutouts ?? 0,
+    gf: s.gamesFinished ?? 0,
+    svo: s.saveOpportunities ?? 0,
+    bs: s.blownSaves ?? 0,
+    ir: s.inheritedRunners ?? 0,
+    irs: s.inheritedRunnersScored ?? 0,
+    wp: s.wildPitches ?? 0,
+    bk: s.balks ?? 0,
+    go: s.groundOuts ?? 0,
+    ao: s.airOuts ?? 0,
+    strikes: s.strikes ?? 0
+});
+
 /** Puntos de fantasy con las líneas resumidas (la regla del fantasy usa los nombres de MLB) */
 const pointsOf = (role, hitting, pitching) => {
     if (role === 'P') {
@@ -99,16 +128,35 @@ const pointsOf = (role, hitting, pitching) => {
 
 // ---------------------------------------------------------------- piezas de MLB (con caché)
 
-const seasonSplits = (league, season, group) =>
+// gameType: el de la liga (R temporada regular; F,D,L,W todo el Clásico); el modo PRO pide también una fase sola:
+// L (Round Robin), W (final) y las del Clásico
+const seasonSplits = (league, season, group, gameType = league.statsGameType || 'R') =>
     cached(
-        `season_splits_${league.id}_${season}_${group}`,
+        `season_splits_${league.id}_${season}_${group}${gameType === 'R' ? '' : `_${gameType}`}`,
         300,
         async () => {
-            const data = await http.mlbGet(`${MLB_API_BASE}/stats`, { stats: 'season', group, gameType: league.statsGameType || 'R', leagueId: league.leagueId, season, playerPool: 'ALL', limit: 2000 });
+            const data = await http.mlbGet(`${MLB_API_BASE}/stats`, { stats: 'season', group, gameType, leagueId: league.leagueId, season, playerPool: 'ALL', limit: 2000 });
             return data?.stats?.[0]?.splits || [];
         },
         { staleSec: 3600 }
     );
+
+/**
+ * Modo PRO: la línea de los últimos 5 juegos de cada pelotero (stats=lastXGames con gamesBack=5; `limit` solo corta
+ * filas). MLB solo trae a quien ya jugó 5 juegos en la fase. El simulador no lo tiene.
+ */
+const lastFiveSplits = (league, season, group, gameType = 'R') =>
+    process.env.MLB_MOCK === '1'
+        ? Promise.resolve([])
+        : cached(
+              `last5_splits_${league.id}_${season}_${group}_${gameType}`,
+              600,
+              async () => {
+                  const data = await http.mlbGet(`${MLB_API_BASE}/stats`, { stats: 'lastXGames', gamesBack: 5, group, gameType, leagueId: league.leagueId, season, playerPool: 'ALL', limit: 2000 });
+                  return data?.stats?.[0]?.splits || [];
+              },
+              { staleSec: 3600 }
+          ).catch(() => []);
 
 /** Rosters activos de los equipos de la liga: así se encuentra también a quien todavía no ha jugado */
 const rosters = (league, season) =>
@@ -131,11 +179,20 @@ const rosters = (league, season) =>
 
 // ---------------------------------------------------------------- todos los peloteros de una temporada
 
-const fetchPlayers = async (leagueKey, requested) => {
+/**
+ * @param {string} leagueKey
+ * @param {number} [requested] temporada pedida
+ * @param {{ gameType?: string, primaryType?: string, last5?: boolean }} [pro] modo PRO: otra fase (gameType de MLB),
+ *   la fase con la que se decide si la temporada ya empezó (R; F en el Clásico) y los últimos 5 juegos
+ */
+const fetchPlayers = async (leagueKey, requested, pro = null) => {
     const league = leagueOf(leagueKey);
     const { season: current } = await getSeasonInfo(league.id);
     let season = requested && requested <= current && requested >= current - 5 ? requested : current;
-    const load = (year) => Promise.all([seasonSplits(league, year, 'hitting'), seasonSplits(league, year, 'pitching')]);
+    // Sin modo PRO (o sin fase pedida) la de siempre de la liga: R, o F,D,L,W en el Clásico
+    const primaryType = pro?.primaryType || league.statsGameType || 'R';
+    const gameType = pro?.gameType || primaryType;
+    const load = (year, type = primaryType) => Promise.all([seasonSplits(league, year, 'hitting', type), seasonSplits(league, year, 'pitching', type)]);
 
     let [hitting, pitching] = await load(season);
     let isPreviousSeason = false;
@@ -145,7 +202,9 @@ const fetchPlayers = async (leagueKey, requested) => {
         [hitting, pitching] = await load(season);
         isPreviousSeason = true;
     }
-    const roster = season === current ? await rosters(league, season).catch(() => []) : [];
+    // Otra fase (Round Robin, final…): solo quien jugó en ella, sin el roster
+    if (gameType !== primaryType) [hitting, pitching] = await load(season, gameType);
+    const roster = season === current && gameType === primaryType ? await rosters(league, season).catch(() => []) : [];
 
     const teams = {};
     const players = new Map();
@@ -169,7 +228,7 @@ const fetchPlayers = async (leagueKey, requested) => {
         for (const split of splits) {
             const player = touch(split.player, split.team);
             if (!player) continue;
-            const line = group === 'hitting' ? hittingOf(split.stat) : pitchingOf(split.stat);
+            const line = group === 'hitting' ? (pro ? hittingPro : hittingOf)(split.stat) : (pro ? pitchingPro : pitchingOf)(split.stat);
             const previous = player[group];
             if (previous && previous.g >= line.g) continue;
             player[group] = line;
@@ -187,7 +246,7 @@ const fetchPlayers = async (leagueKey, requested) => {
     });
     list.sort((a, b) => b.pts - a.pts || a.name.localeCompare(b.name));
 
-    return {
+    const data = {
         league: league.id,
         season,
         currentSeason: current,
@@ -196,6 +255,23 @@ const fetchPlayers = async (leagueKey, requested) => {
         teams,
         players: list
     };
+    if (!pro) return data;
+
+    // Modo PRO: la fase y los últimos 5 juegos de cada uno (null si todavía no lleva 5 en la fase)
+    data.gameType = gameType;
+    if (pro.last5) {
+        const [lastHitting, lastPitching] = await Promise.all([lastFiveSplits(league, season, 'hitting', gameType), lastFiveSplits(league, season, 'pitching', gameType)]);
+        const lastOf = (splits, group) => new Map(splits.filter((split) => split.player?.id).map((split) => [split.player.id, group === 'hitting' ? hittingPro(split.stat) : pitchingPro(split.stat)]));
+        const lastH = lastOf(lastHitting, 'hitting');
+        const lastP = lastOf(lastPitching, 'pitching');
+        for (const player of list) {
+            const h = lastH.get(player.id) || null;
+            const p = lastP.get(player.id) || null;
+            const line = player.role === 'P' ? p : h;
+            player.last5 = line ? { g: line.g, pts: pointsOf(player.role, h, p), hitting: player.role === 'P' ? null : h, pitching: player.role === 'P' ? p : null } : null;
+        }
+    }
+    return data;
 };
 
 // ---------------------------------------------------------------- ficha de un pelotero
@@ -367,4 +443,4 @@ const fetchTransactions = async (leagueKey, now = Date.now()) => {
     return { league: league.id, transactions: items.slice(0, 60) };
 };
 
-module.exports = { fetchPlayers, fetchPlayer, fetchPlayerPitches, fetchTransactions, hittingOf, pitchingOf, pointsOf, teamInfo };
+module.exports = { fetchPlayers, fetchPlayer, fetchPlayerPitches, fetchTransactions, hittingOf, pitchingOf, hittingPro, pitchingPro, pointsOf, teamInfo };

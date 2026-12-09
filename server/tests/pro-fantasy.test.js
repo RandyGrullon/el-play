@@ -421,3 +421,64 @@ describe('fantasy PRO con el simulador (MLB_MOCK=1, npm run dev:mock)', () => {
         }
     });
 });
+
+describe('fantasy PRO: juego a juego de los del día (recent) y promedio solo del equipo (season-team)', () => {
+    const { fantasyRecent } = require('../services/pro/fantasyRecent');
+    const { seasonTeam } = require('../services/pro/fantasySeasonTeam');
+    const { dayResult, toEntry, round1 } = require('../services/fantasyScore');
+
+    // Juego a juego inventado de P1: dos de LIDOM antes del día, uno de otra liga y uno del mismo día (no cuentan)
+    const logSplit = (gamePk, date, leagueId, hits) => ({ season: '2026', date, game: { gamePk }, league: { id: leagueId }, stat: { gamesPlayed: 1, atBats: 4, hits, homeRuns: 0, runs: 0, rbi: 0 } });
+    const people = (params) =>
+        String(params.personIds)
+            .split(',')
+            .map(Number)
+            .filter((id) => id === P1 && /group=\[hitting\]/.test(params.hydrate) && /season=2026/.test(params.hydrate))
+            .map((id) => ({
+                id,
+                stats: [{ type: { displayName: 'gameLog' }, group: { displayName: 'hitting' }, splits: [logSplit(99000090, '2026-10-14', 131, 2), logSplit(99000091, '2026-10-15', 131, 1), logSplit(99000092, '2026-10-15', 999, 3), logSplit(99000093, D2, 131, 4)] }]
+            }));
+
+    it('recent: los últimos juegos de cada pelotero del día, solo de la liga y de antes del día', async () => {
+        setupFans();
+        http.mlbGet = async (url, params = {}) => {
+            if (url.endsWith('/league/131')) return { leagues: [{ season: '2026', numGames: 50 }] };
+            if (url.endsWith('/people')) return { people: people(params) };
+            throw new Error(`sin ruta ${url}`);
+        };
+        const data = await fantasyRecent('lidom', D2);
+        expect(data).toMatchObject({ league: 'lidom', date: D2, partial: false });
+        expect(data.players[P1].map((game) => [game.date, game.gamePk])).toEqual([
+            ['2026-10-15', 99000091],
+            ['2026-10-14', 99000090]
+        ]);
+        expect(data.players[P2]).toBeUndefined();
+        await withServer(async (base) => {
+            const ok = await realFetch(`${base}/v2/pro/fantasy/recent?league=lidom&date=${D2}`);
+            expect(ok.status).toBe(200);
+            expect(sMaxAge(ok)).toBe(1800);
+            expect((await realFetch(`${base}/v2/pro/fantasy/recent?league=lidom&date=2026-02-30`)).status).toBe(400);
+        });
+    });
+
+    it('season-team: el promedio de cada día solo con los puntos del equipo (sin pronósticos ni quien no armó equipo)', async () => {
+        setupFans();
+        const data = await seasonTeam('lidom', '2026-11-07');
+        const expected = (date) => {
+            const day = { ...DAYS[date], date };
+            const teams = ROWS.filter((row) => row.day === date && row.lineup.length).map((row) => dayResult(day, toEntry(row)).team);
+            return { date, average: round1(teams.reduce((sum, value) => sum + value, 0) / teams.length), fans: teams.length };
+        };
+        expect(data).toMatchObject({ league: 'lidom', season: 2026, partial: false, live: true });
+        expect(data.daily).toEqual([expected(D1), expected(D2)]);
+        // C solo pronosticó el 16: no cuenta
+        expect(data.daily[1].fans).toBe(2);
+        await withServer(async (base) => {
+            const ok = await realFetch(`${base}/v2/pro/fantasy/season-team?league=lidom`);
+            expect(ok.status).toBe(200);
+            env.supabaseConfig = () => null;
+            clearCache();
+            expect((await realFetch(`${base}/v2/pro/fantasy/season-team?league=lidom`)).status).toBe(503);
+        });
+    });
+});

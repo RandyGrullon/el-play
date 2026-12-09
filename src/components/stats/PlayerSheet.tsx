@@ -15,13 +15,11 @@ import { localeFor, seasonLabel } from '../../lib/format';
 import { gameLine, usePlayer, type CareerRow, type GameLogRow, type PlayerDetail } from '../../lib/stats';
 import { RecentTotal } from './RecentTotal';
 import { useRecentCount } from '../../lib/recentGames';
-import { battingAdvanced, eraPlus, fmtDec, fmtPct, fmtRate, leagueLineOf, opsPlus, pitchingAdvanced } from '../../lib/advanced';
-import { useTeamStats } from '../../lib/teamStats';
 import { Percentiles, Postseason, RecentPitches, Situations } from './PlayerExtras';
 import { useIsPro } from '../../lib/pro';
-import { ProBadge } from '../pro/ProBadge';
+import { PlayerProfilePro } from '../pro/ficha/PlayerSheetPro';
 
-interface PlayerSheetProps {
+export interface PlayerSheetProps {
     id: number;
     name: string;
     /** Para pintar la cabecera mientras llega la ficha */
@@ -39,14 +37,16 @@ const shortDay = (day: string, lang: string) => new Date(`${day}T12:00:00Z`).toL
 
 const FANTASY_GRADIENT = 'linear-gradient(135deg, #1e4fd8 0%, #6d28d9 55%, #e11d48 100%)';
 
-// Ficha del pelotero en una hoja (desde el fantasy): lo mismo que su página, con un botón para abrirla completa.
+// Ficha del pelotero en una hoja (desde el fantasy y las pantallas PRO): lo mismo que su página, con un botón para
+// abrirla completa. En modo PRO la hoja se titula «Ficha del pelotero» y lleva la ficha PRO (PlayerProfile).
 export const PlayerSheet: React.FC<PlayerSheetProps> = ({ id, name, team, season: initialSeason, onClose, onOpenGame, action }) => {
     const { t } = useTranslation();
     const { activeLeague } = useLeague();
+    const pro = useIsPro();
     const [season, setSeason] = useState<number | undefined>(initialSeason);
     const player = usePlayer(id, activeLeague, season).data;
     return (
-        <BottomSheet open onClose={onClose} title={player?.name || name} tall>
+        <BottomSheet open onClose={onClose} title={pro ? t('pro.ficha.title') : player?.name || name} tall>
             <PlayerProfile
                 id={id}
                 name={name}
@@ -67,7 +67,7 @@ export const PlayerSheet: React.FC<PlayerSheetProps> = ({ id, name, team, season
     );
 };
 
-interface PlayerProfileProps {
+export interface PlayerProfileProps {
     id: number;
     name: string;
     team?: PlayerSheetProps['team'];
@@ -79,8 +79,11 @@ interface PlayerProfileProps {
 }
 
 // Ficha del pelotero: quién es, cómo va en el fantasy, su temporada, juego a juego y su carrera en la liga.
-// La usan su página y la hoja del fantasy.
-export const PlayerProfile: React.FC<PlayerProfileProps> = ({ id, name, team, season, onSeasonChange: setSeason, onLeave, action }) => {
+// La usan su página y la hoja. En modo PRO es la ficha completa (components/pro/ficha): percentiles, situaciones,
+// zonas, repertorio y más.
+export const PlayerProfile: React.FC<PlayerProfileProps> = (props) => (useIsPro() ? <PlayerProfilePro {...props} /> : <PlayerProfileLite {...props} />);
+
+const PlayerProfileLite: React.FC<PlayerProfileProps> = ({ id, name, team, season, onSeasonChange: setSeason, onLeave, action }) => {
     const { t } = useTranslation();
     const { activeLeague } = useLeague();
     const query = usePlayer(id, activeLeague, season);
@@ -137,7 +140,6 @@ export const PlayerProfile: React.FC<PlayerProfileProps> = ({ id, name, team, se
                     {player.g > 0 ? (
                         <>
                             <SeasonGrid player={player} />
-                            <AdvancedGrid player={player} />
                             <Percentiles player={player} league={activeLeague} />
                             <Situations player={player} />
                             <Postseason player={player} />
@@ -269,58 +271,6 @@ const SeasonGrid: React.FC<{ player: PlayerDetail }> = ({ player }) => {
             ) : (
                 <p className="card px-4 py-5 text-center text-sm text-muted">{t('statsPage.noGames')}</p>
             )}
-        </section>
-    );
-};
-
-/** Modo PRO: métricas avanzadas de la temporada */
-const AdvancedGrid: React.FC<{ player: PlayerDetail }> = ({ player }) => {
-    const { t } = useTranslation();
-    const pro = useIsPro();
-    const { activeLeague } = useLeague();
-    // OPS+ y ERA+ contra la liga de esa temporada
-    const teamStats = useTeamStats(activeLeague, player.season, pro);
-    if (!pro) return null;
-    const line = teamStats.data ? leagueLineOf(teamStats.data.teams) : null;
-    const plus = (value: number | null) => (value === null ? '—' : String(value));
-    const l = (key: string) => t(`pro.short.${key}`);
-    let tiles: [string, string][] = [];
-    if (player.role === 'P' && player.pitching) {
-        const a = pitchingAdvanced(player.pitching);
-        tiles = [
-            [l('eraPlus'), plus(eraPlus(player.pitching, line))],
-            [l('fip'), fmtDec(a.fip)],
-            [l('k9'), fmtDec(a.k9)],
-            [l('bb9'), fmtDec(a.bb9)],
-            [l('kBb'), fmtDec(a.kBb)],
-            [l('h9'), fmtDec(a.h9)],
-            [l('hr9'), fmtDec(a.hr9)],
-            [l('kPct'), fmtPct(a.kPct)]
-        ];
-    } else if (player.hitting) {
-        const a = battingAdvanced(player.hitting);
-        tiles = [
-            [l('opsPlus'), plus(opsPlus(player.hitting, line))],
-            [l('iso'), fmtRate(a.iso)],
-            [l('babip'), fmtRate(a.babip)],
-            [l('kPct'), fmtPct(a.kPct)],
-            [l('bbPct'), fmtPct(a.bbPct)],
-            [l('bbK'), fmtDec(a.bbK)],
-            [l('abHr'), fmtDec(a.abHr, 1)],
-            [l('xbh'), String(a.xbh)]
-        ];
-    }
-    if (!tiles.length) return null;
-    return (
-        <section aria-label={t('pro.advanced')}>
-            <h4 className="eyebrow mb-2 flex items-center gap-2">
-                {t('pro.advanced')} <ProBadge />
-            </h4>
-            <div className="grid grid-cols-4 gap-2">
-                {tiles.map(([label, value]) => (
-                    <Tile key={label} label={label} value={value} />
-                ))}
-            </div>
         </section>
     );
 };

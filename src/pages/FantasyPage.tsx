@@ -20,6 +20,9 @@ import { useShare } from '../share/ShareSheet';
 import { fantasyTeamPost } from '../share/subjects';
 import { useGuideDismissed } from '../lib/fantasyGuide';
 import { ProBadge } from '../components/pro/ProBadge';
+import { ProFantasy } from '../components/pro/fantasy/ProFantasy';
+import { ProFanProfile } from '../components/pro/fanaticos/ProFanProfile';
+import { useIsPro } from '../lib/pro';
 import { formatLongDate } from '../lib/format';
 import {
     countedEntry,
@@ -71,6 +74,7 @@ export const FantasyPage: React.FC = () => {
     const demo = fantasyDemo(!!session);
     // El Fantasy se juega con cuenta; sin ella se ve la portada para entrar
     const playing = (accountEnabled() && !!session) || demo;
+    const pro = useIsPro();
     useLayoutEffect(() => {
         if (demo) setStoreOwner(DEMO_OWNER);
     }, [demo]);
@@ -184,6 +188,18 @@ export const FantasyPage: React.FC = () => {
 
     // Guía para empezar: hoy sin equipo y nunca cerrada
     const showGuide = playing && !!day && !date && !entry.lineup.length && !guideDismissed;
+
+    // PRO: el mismo juego con más datos (components/pro/fantasy y pro/fanaticos); el Lite de abajo no cambia. PRO pide
+    // cuenta, así que aquí nunca es el modo de prueba. «Mi temporada» del Lite es la hoja de temporada del PRO.
+    if (pro && playing) {
+        return (
+            <FantasyProviders help={openHelp} demo={demo}>
+                <ProFantasy league={activeLeague} query={query} date={date} onDate={setDate} today={today} tab={tab === 'season' ? 'team' : tab} onTab={setTab} entry={entry} onOpenFan={openFan} />
+                {isFanId(fanId) && <ProFanProfile key={fanId} userId={fanId} league={activeLeague} onClose={closeFan} knownName={sheetState?.fanName ?? null} />}
+                {helpParam !== null && <HowToPlay day={day} topic={isHelpTopic(helpParam) ? helpParam : null} onClose={closeHelp} />}
+            </FantasyProviders>
+        );
+    }
 
     return (
         <FantasyProviders help={openHelp} demo={demo}>

@@ -169,16 +169,17 @@ const rowsOf = (rows) => {
 
 /**
  * Perfil de un fanático: sus últimos 40 días (hoy con puntos parciales) y el total de la temporada.
- * @returns {Promise<{ data: object, live: boolean, partial: boolean }>}
+ * Con `withContext` (modo PRO) devuelve además los días calculados y las filas de la temporada para sacar sus agregados.
+ * @returns {Promise<{ data: object, live: boolean, partial: boolean, context?: object }>}
  */
-const fanSummary = async (league, userId, { today = todayIn(RD), deadline = Date.now() + BUDGET_MS } = {}) => {
+const fanSummary = async (league, userId, { today = todayIn(RD), deadline = Date.now() + BUDGET_MS, withContext = false } = {}) => {
     // select=* trae history (el historial antitrampa) si la base ya tiene la columna, y no falla si todavía no
     const base = `fantasy_entries?user_id=eq.${userId}&league=eq.${league}&select=*`;
     const ranged = seasonRange(league, today);
     const [recent, profiles, range, seasonRows] = await Promise.all([
         // Los últimos días hasta hoy (los de mañana no ocupan cupo)
         supabaseGet(`${base}&day=lte.${today}&order=day.desc&limit=${FAN_ROWS}`),
-        supabaseGet(`profiles?id=eq.${userId}&select=display_name`),
+        supabaseGet(`profiles?id=eq.${userId}&select=${withContext ? 'display_name,created_at' : 'display_name'}`),
         ranged,
         // La temporada se lee aparte y completa: puede tener más días que la lista
         ranged.then((value) => (value.start <= value.end ? allRows(`${base}&day=gte.${value.start}&day=lte.${value.end}&order=day.desc`, FAN_SEASON_ROWS) : { rows: [], cut: false }))
@@ -219,7 +220,8 @@ const fanSummary = async (league, userId, { today = todayIn(RD), deadline = Date
     return {
         data: { userId, league, name: profiles[0]?.display_name || null, season: { points: round1(points), days: count, best }, days: out },
         live: out.some((day) => day.live),
-        partial
+        partial,
+        ...(withContext ? { context: { days, inSeason, range, createdAt: profiles[0]?.created_at || null } } : {})
     };
 };
 
@@ -244,8 +246,12 @@ const computeSeason = async (league, today) => {
     // Para las ligas privadas: lo de los últimos 7 días (el campeón de la semana), el mejor día y la racha de días seguidos
     const weekStart = shiftDay(today, -6);
     const users = new Map();
+    // Modo PRO: el promedio de la liga en cada día y lo que sumó cada uno el último día con juegos (para las flechas)
+    const daily = new Map();
+    const startedDates = dates.filter((date) => days.has(date) && dayStarted(days.get(date)));
+    const lastDate = startedDates[0] || null;
     for (const { userId, date, entry } of entries) {
-        if (!users.has(userId)) users.set(userId, { userId, name: null, points: 0, days: 0, week: 0, best: null, played: new Set() });
+        if (!users.has(userId)) users.set(userId, { userId, name: null, points: 0, days: 0, week: 0, best: null, played: new Set(), lastDay: null });
         const day = days.get(date);
         if (!day || !dayStarted(day)) continue;
         const user = users.get(userId);
@@ -255,6 +261,9 @@ const computeSeason = async (league, today) => {
         if (date >= weekStart) user.week += total;
         if (!user.best || total > user.best.points) user.best = { date, points: round1(total) };
         user.played.add(date);
+        if (date === lastDate) user.lastDay = total;
+        const sum = daily.get(date) || { sum: 0, fans: 0 };
+        daily.set(date, { sum: sum.sum + total, fans: sum.fans + 1 });
     }
     // Racha: días de juego seguidos que jugó, del más reciente para atrás (si hoy todavía no juega, cuenta desde ayer)
     const gameDays = dates.filter((date) => days.get(date) && dayStarted(days.get(date)));
@@ -283,6 +292,8 @@ const computeSeason = async (league, today) => {
         data: { ...base, ranking, partial, updatedAt: new Date().toISOString() },
         all,
         names,
+        daily,
+        lastDate,
         // Si quedó a medias se vuelve a intentar enseguida (los días ya calculados quedan en caché)
         ttl: partial ? 5 : live ? 60 : 300
     };
@@ -354,4 +365,28 @@ const computeOwners = async (league, date, now = Date.now()) => {
 /** % de elección del día, un minuto en caché (se recalcula al empezar cada juego) */
 const dayOwners = (league, date) => cached(`fantasy_owners_${league}_${date}`, 60, () => computeOwners(league, date), { staleSec: 120 });
 
-module.exports = { computeOwners, dayOwners, isUuid, todayIn, dayTtl, dayTtlOn, cachedDay, computeDays, accountsEnabled, AccountsError, seasonRange, fanSummary, seasonRanking, MAX_USERS };
+/** Lo que la tabla de la temporada ya calculó (mismo caché): para el modo PRO */
+const seasonComputed = (league, { today = todayIn(RD) } = {}) =>
+    cached(`fantasy_season_${league}_${today}`, (value) => value.ttl, () => computeSeason(league, today), { staleSec: 600 });
+
+module.exports = {
+    computeOwners,
+    dayOwners,
+    isUuid,
+    todayIn,
+    shiftDay,
+    dayTtl,
+    dayTtlOn,
+    cachedDay,
+    computeDays,
+    accountsEnabled,
+    AccountsError,
+    seasonRange,
+    fanSummary,
+    seasonRanking,
+    seasonComputed,
+    allRows,
+    namesOf,
+    rowsOf,
+    MAX_USERS
+};

@@ -55,7 +55,7 @@ import { slot } from '../lib/links';
 import { TeamLogo } from '../components/ui/TeamLogo';
 import { ErrorState, NotFoundCard, OfflineState, Skeleton, waitingForNetwork } from '../components/ui/States';
 import { PullToRefresh } from '../components/common/PullToRefresh';
-import { LiveProPanel } from '../components/pro/LiveProPanel';
+import { ProGame } from '../components/pro/juego/ProGame';
 import { useIsPro } from '../lib/pro';
 
 type Sheet = 'zone' | 'plays' | 'box' | null;
@@ -104,7 +104,6 @@ const LiveView: React.FC<{ game: GameDetail; open: (sheet: Sheet) => void; onSha
     // Tras el tercer out, hasta el primer bateador de la otra mitad: la zona espera y la situación dice quién abre
     const pause = inningBreak(game);
     const leadoff = pause?.dueUp[0] ?? null;
-    const pro = useIsPro();
     const runners = (['first', 'second', 'third'] as const).flatMap((base) => (game.runners[base] ? [{ base, person: game.runners[base]! }] : []));
 
     return (
@@ -190,12 +189,6 @@ const LiveView: React.FC<{ game: GameDetail; open: (sheet: Sheet) => void; onSha
                 <SprayChart game={game} />
             </div>
 
-            {pro && (
-                <div className="px-4 pt-4">
-                    <LiveProPanel game={game} />
-                </div>
-            )}
-
             <div className="px-4 pt-4">
                 <GameDetails game={game} />
             </div>
@@ -205,7 +198,6 @@ const LiveView: React.FC<{ game: GameDetail; open: (sheet: Sheet) => void; onSha
 
 const FinalView: React.FC<{ game: GameDetail; open: (sheet: Sheet) => void; onShare: () => void; onSharePerformer: (performer: TopPerformer) => void }> = ({ game, open, onShare, onSharePerformer }) => {
     const { t } = useTranslation();
-    const pro = useIsPro();
     return (
         <div className="space-y-4 px-4 pt-4">
             <NoHitterBanner game={game} />
@@ -213,7 +205,6 @@ const FinalView: React.FC<{ game: GameDetail; open: (sheet: Sheet) => void; onSh
             <LineScore game={game} />
             <GameFlow game={game} />
             <SprayChart game={game} />
-            {pro && <LiveProPanel game={game} />}
             <GameDetails game={game} />
             <div className="flex gap-2">
                 <ActionButton icon={<ListOrdered className="h-4 w-4" />} label={t('game.tabs.plays')} onClick={() => open('plays')} />
@@ -378,6 +369,8 @@ export const GamePage: React.FC = () => {
         document.addEventListener('visibilitychange', onVisibility);
         return () => document.removeEventListener('visibilitychange', onVisibility);
     }, []);
+    // Modo PRO (cuenta abierta + PRO): debajo de la cabecera va ProGame; el Lite queda igual
+    const pro = useIsPro();
 
     // Jugadas nuevas entre una lectura del juego y la siguiente → animación (en cola si llegan juntas)
     useEffect(() => {
@@ -506,6 +499,12 @@ export const GamePage: React.FC = () => {
                     <Skeleton className="h-[110px] rounded-card" />
                     <Skeleton className="h-[260px] rounded-card" />
                 </div>
+            ) : pro ? (
+                <>
+                    {/* El aviso de juego detenido (y el botón que quita la lluvia, la niebla o el apagón) va bajo la cabecera, como en la app */}
+                    {delayNotice && <div className="px-4 pt-4">{delayNotice}</div>}
+                    <ProGame game={game} onShare={shareGame} onSharePerformer={sharePerformer} fetchedAt={query.dataUpdatedAt} />
+                </>
             ) : game.state === 'live' ? (
                 <LiveView game={game} open={setSheet} onShare={shareGame} notice={delayNotice} replay={canReplay ? { locked: replayLocked, onReplay: startReplay } : undefined} />
             ) : game.state === 'final' && !notPlayed ? (

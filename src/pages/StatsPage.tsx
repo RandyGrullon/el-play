@@ -14,8 +14,8 @@ import { Segmented } from '../components/ui/Segmented';
 import { ErrorState, OfflineState, Skeleton, waitingForNetwork } from '../components/ui/States';
 import { PullToRefresh } from '../components/common/PullToRefresh';
 import { StatsTabs } from '../components/layout/StatsTabs';
-import { StatsTable } from '../components/pro/StatsTable';
 import { ProBadge } from '../components/pro/ProBadge';
+import { StatsPro } from '../components/pro/estadisticas/StatsPro';
 import { useIsPro } from '../lib/pro';
 import { TeamStatsView } from '../components/stats/TeamStats';
 import { leagueAverage, teamSort, useTeamStats } from '../lib/teamStats';
@@ -27,9 +27,12 @@ const PAGE = 40;
 // Estadísticas de todos los peloteros de la liga: buscar, filtrar por equipo, ordenar (también por puntos
 // de fantasy) y abrir la ficha de cada uno. `?jugador=<id>` abre la ficha directo (enlaces desde otras pantallas).
 // «Equipos»: las estadísticas colectivas de bateo y pitcheo de cada equipo (components/stats/TeamStats.tsx).
+// En modo PRO es otra pantalla (components/pro/estadisticas): vistas por percentil, dispersión, cara a cara y Equipos.
 
 type View = 'B' | 'P' | 'T';
-export const StatsPage: React.FC = () => {
+export const StatsPage: React.FC = () => (useIsPro() ? <StatsPro /> : <StatsLite />);
+
+const StatsLite: React.FC = () => {
     const { t } = useTranslation();
     const { activeLeague } = useLeague();
     const [params] = useSearchParams();
@@ -44,13 +47,12 @@ export const StatsPage: React.FC = () => {
     const query = usePlayers(activeLeague, season);
     // Las colectivas: para la vista de equipos y para el promedio de la liga en los promedios de los peloteros
     const teamQuery = useTeamStats(activeLeague, season);
-    // La constante de FIP de esta liga y temporada (sale de sus números colectivos; mientras cargan, la de MLB)
-    const fip = useMemo(() => {
-        // También la liga para OPS+ y ERA+
+    // La constante de FIP de esta liga y temporada (sale de sus números colectivos; mientras cargan, la de MLB) y la
+    // línea de la liga para OPS+ y ERA+: las usan las cifras avanzadas (advanced.ts) de las fichas
+    useMemo(() => {
         setLeagueLine(leagueLineOf(teamQuery.data?.teams ?? []));
-        return setFipConstant(fipConstantOf(teamQuery.data?.teams ?? []));
+        setFipConstant(fipConstantOf(teamQuery.data?.teams ?? []));
     }, [teamQuery.data]);
-    const pro = useIsPro();
     const data = query.data;
 
     useEffect(() => {
@@ -163,7 +165,7 @@ export const StatsPage: React.FC = () => {
                     </div>
                 )}
 
-                {!pro && !teamsView && (
+                {!teamsView && (
                 <div className="flex gap-2 overflow-x-auto px-4 scrollbar-none" role="tablist" aria-label={t('statsPage.sortBy')}>
                     {SORTS[role].map((option) => (
                         <button
@@ -218,12 +220,6 @@ export const StatsPage: React.FC = () => {
                     <div className="px-4">
                         <ErrorState error={query.error as Error} onRetry={() => query.refetch()} />
                     </div>
-                ) : data && pro ? (
-                    filtered.length ? (
-                        <StatsTable key={role} rows={filtered} role={role} teams={data.teams} teamGames={teamGames} fip={fip} limit={limit} onOpen={open} onMore={() => setLimit((value) => value + PAGE)} />
-                    ) : (
-                        <p className="mx-4 rounded-card bg-surface px-4 py-8 text-center text-sm text-muted shadow-card">{search ? t('statsPage.noResults', { q: search.trim() }) : t('statsPage.empty')}</p>
-                    )
                 ) : data ? (
                     <>
                         {top.length > 0 && <Podium rows={top} teams={data.teams} show={sort.show} unit={t(`statsPage.unit.${sort.key}`)} onOpen={open} />}

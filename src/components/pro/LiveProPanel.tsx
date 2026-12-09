@@ -1,185 +1,231 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Gauge } from 'lucide-react';
-import type { GameDetail } from '../../types';
-import { arsenal, atBatForZone, battedBalls, eventName, pitchCallName, pitchTypeName, pitchesByPitcher } from '../../lib/baseball';
-import { ProBadge } from './ProBadge';
+import type { GameDetail, PitcherLine } from '../../types';
+import type { GamePro, ProPitcher } from '../../lib/pro/juego';
+import { trackingLevel } from '../../lib/pro/juego';
+import { pitchTypeName } from '../../lib/baseball';
+import { fastballTrend, pitchItems, typeMix, type PitchItem } from '../../lib/pro/vivo';
+import { Chip, Enter, LineChart, LiveDot, ModuleHeader, ProNote, ScatterChart, fmtSigned, type ScatterPoint } from './kit';
+import { Avatar, fmtInches, fmtMph } from './juego/vivo/parts';
+import { TypeStack } from './juego/zona/ZoneCard';
+import { pitchColor } from './juego/zona/ZoneField';
 import { PlayerLink } from '../ui/PlayerLink';
-import { withNodes } from '../ui/TextLinks';
-import { slot } from '../../lib/links';
 
-// Panel del modo PRO en el juego: último pitcheo (tipo, velocidad, efecto, zona), el turno pitcheo a pitcheo,
-// el repertorio de cada lanzador y los batazos más duros. En estadios sin rastreo MLB no manda velocidad ni efecto.
+// Pestaña «Lanzadores» del juego PRO: una tarjeta por cada lanzador que ha tirado, de los dos equipos y sin tope.
+// Lleva su línea de hoy, la mezcla de pitcheos en una barra apilada, la velocidad por tipo, la velocidad de la recta
+// pitcheo a pitcheo (con cuánto cambió desde su primera entrada) y la nube de movimiento si hay rastreo.
 
-const Tile: React.FC<{ label: string; value: React.ReactNode }> = ({ label, value }) => (
-    <div className="rounded-2xl bg-raised px-2 py-2.5 text-center">
-        <p className="font-display text-xl font-extrabold leading-none tabular-nums">{value}</p>
-        <p className="mt-1 text-[11px] font-bold uppercase tracking-wide text-muted">{label}</p>
-    </div>
-);
+interface LiveProPanelProps {
+    game: GameDetail;
+    /** Extras PRO del juego (quiebres, box ampliado); sin ellos sale lo del Lite */
+    pro?: GamePro;
+}
 
+interface PitcherEntry {
+    id: number;
+    name: string;
+    hand: string | null;
+    side: 'away' | 'home';
+    items: PitchItem[];
+    line: PitcherLine | null;
+    box: ProPitcher | null;
+}
 
-/** Lanzadores a la vista en el repertorio; el resto con «Ver todos» (en LIDOM tiran 10 o 12 por juego) */
-const PITCHERS_SHOWN = 4;
-export const LiveProPanel: React.FC<{ game: GameDetail }> = ({ game }) => {
+const PitcherCard: React.FC<{ game: GameDetail; entry: PitcherEntry; current: boolean; index: number }> = ({ game, entry, current, index }) => {
     const { t, i18n } = useTranslation();
     const lang = i18n.language;
-    const { atBat } = atBatForZone(game);
-    const live = game.state === 'live';
-    const pitches = atBat?.pitches ?? [];
-    const last = live ? pitches[pitches.length - 1] : undefined;
-    const tracked = game.atBats.some((item) => item.pitches.some((pitch) => typeof pitch.mph === 'number'));
-
-    // Repertorio de los lanzadores que han tirado (el actual primero)
-    const [allPitchers, setAllPitchers] = useState(false);
-    const pitchers = useMemo(() => {
-        const ids: { id: number; name: string; top: boolean }[] = [];
-        for (const item of game.atBats) {
-            if (item.pitcher.id && !ids.some((p) => p.id === item.pitcher.id)) ids.push({ id: item.pitcher.id, name: item.pitcher.name, top: item.top });
-        }
-        const current = game.matchup?.pitcher.id;
-        return ids.sort((a, b) => Number(b.id === current) - Number(a.id === current));
-    }, [game.atBats, game.matchup?.pitcher.id]);
-
-    const hardest = useMemo(
-        () =>
-            battedBalls(game.atBats)
-                .filter((ball) => typeof ball.pitch.hit?.ev === 'number')
-                .sort((a, b) => (b.pitch.hit!.ev as number) - (a.pitch.hit!.ev as number))
-                .slice(0, 5),
-        [game.atBats]
-    );
+    const team = game[entry.side];
+    const mix = typeMix(entry.items);
+    const typed = entry.items.some((item) => item.pitch.type);
+    const trend = fastballTrend(entry.items);
+    const moved = mix.filter((row) => row.ivb !== null && row.hb !== null);
+    const line = entry.line;
+    const box = entry.box;
+    const role = box ? t(box.starter ? 'pro.vivo.duel.starter' : 'pro.vivo.duel.reliever') : null;
+    const hand = entry.hand ? t(`pro.vivo.hand.throws.${entry.hand}`, { defaultValue: entry.hand }) : null;
+    const speeds = trend?.points.map((point) => point.mph) ?? [];
+    const yMin = speeds.length ? Math.floor(Math.min(...speeds) - 1) : 80;
+    const yMax = speeds.length ? Math.ceil(Math.max(...speeds) + 1) : 100;
+    const limit = Math.max(20, ...moved.map((row) => Math.ceil(Math.max(Math.abs(row.ivb as number), Math.abs(row.hb as number)) / 5) * 5 + 5));
+    const points: ScatterPoint[] = moved.map((row) => ({
+        id: row.type,
+        x: row.hb as number,
+        y: row.ivb as number,
+        color: pitchColor({ type: row.type, r: 'strike' }, true),
+        name: `${pitchTypeName({ type: row.type, typeDesc: null }, lang)}: IVB ${fmtInches(row.ivb, lang)}, HB ${fmtInches(row.hb, lang)}`,
+        label: row.type,
+        r: 6,
+        halo: row.spread ? Math.max(9, Math.min(30, row.spread * 3)) : undefined
+    }));
+    const extras = box
+        ? [
+              box.bf !== null ? t('pro.vivo.pitchers.bf', { count: box.bf }) : null,
+              box.go !== null && box.ao !== null ? t('pro.vivo.pitchers.goao', { go: box.go, ao: box.ao }) : null,
+              box.ir ? t('pro.vivo.pitchers.inherited', { ir: box.ir, irs: box.irs }) : null,
+              box.hld ? t('pro.vivo.pitchers.hold') : null,
+              box.gs !== null && box.starter ? t('pro.vivo.pitchers.gameScore', { value: box.gs }) : null
+          ].filter(Boolean)
+        : [];
 
     return (
-        <section className="card space-y-5 p-4" aria-label={t('pro.live.title')}>
-            <div className="flex items-center gap-2">
-                <Gauge className="h-5 w-5 text-accent-ink" aria-hidden="true" />
-                <h2 className="font-extrabold">{t('pro.live.title')}</h2>
-                <ProBadge />
+        <Enter as="article" index={index} className="rounded-[22px] bg-surface p-4 shadow-card ring-1 ring-inset ring-line/[0.06]" aria-label={entry.name}>
+            <div className="flex items-start gap-3">
+                <PlayerLink id={entry.id} decorative className="flex shrink-0">
+                    <Avatar person={{ id: entry.id, name: entry.name }} team={team} size={46} />
+                </PlayerLink>
+                <div className="min-w-0 flex-1">
+                    <h3 className="flex items-center gap-1.5 truncate text-base font-black leading-tight">
+                        {/* Cada pelotero lleva a su página */}
+                        <PlayerLink id={entry.id} className="truncate">
+                            {entry.name}
+                        </PlayerLink>
+                        {current && (
+                            <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-extrabold uppercase text-[rgb(var(--pro-live))]">
+                                <LiveDot size={6} />
+                                {t('pro.vivo.pitchers.now')}
+                            </span>
+                        )}
+                    </h3>
+                    <p className="truncate text-xs text-muted">{[team.abbrev, box?.number ? `#${box.number}` : null, role, hand].filter(Boolean).join(' · ')}</p>
+                </div>
+                <p className="shrink-0 text-right leading-none">
+                    <span className="font-condensed text-[26px] font-extrabold tabular-nums">{line?.np ?? entry.items.length}</span>
+                    <span className="block text-[10px] font-bold uppercase text-muted">{t('pro.vivo.duel.pitches')}</span>
+                </p>
             </div>
-            {!tracked && <p className="rounded-2xl bg-raised px-3 py-2 text-xs text-muted">{t('pro.live.noTracking')}</p>}
 
-            {last && (
-                <div>
-                    <p className="eyebrow mb-2">{t('pro.live.lastPitch')}</p>
-                    <div className="grid grid-cols-4 gap-2">
-                        <Tile label={t('pro.live.type')} value={<span className="text-sm">{pitchTypeName(last, lang) || '—'}</span>} />
-                        <Tile label="mph" value={last.mph ?? '—'} />
-                        <Tile label="rpm" value={last.spin ?? '—'} />
-                        <Tile label={t('pro.live.zone')} value={last.zone ?? '—'} />
-                    </div>
-                </div>
+            {line && (
+                <table className="mt-3 w-full table-fixed text-center tabular-nums">
+                    <caption className="sr-only">{t('pro.zona.todayOf', { name: entry.name })}</caption>
+                    <thead>
+                        <tr className="text-[10px] font-bold uppercase text-muted">
+                            {(['ip', 'h', 'r', 'er', 'bb', 'k'] as const).map((key) => (
+                                <th key={key} scope="col" className="font-bold">
+                                    <abbr title={t(`pro.vivo.stat.${key}.name`)} className="no-underline">
+                                        {t(`pro.vivo.stat.${key}.short`)}
+                                    </abbr>
+                                </th>
+                            ))}
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <tr className="font-condensed text-xl font-extrabold">
+                            <td>{line.ip}</td>
+                            <td>{line.h}</td>
+                            <td>{line.r}</td>
+                            <td>{line.er}</td>
+                            <td>{line.bb}</td>
+                            <td>{line.k}</td>
+                        </tr>
+                    </tbody>
+                </table>
             )}
+            {extras.length > 0 && <p className="mt-1 text-center text-[11px] text-muted">{extras.join(' · ')}</p>}
 
-            {live && pitches.length > 0 && (
-                <div>
-                    <p className="eyebrow mb-2">{withNodes(t('pro.live.thisAtBat', { batter: slot('batter') }), { batter: <PlayerLink id={atBat?.batter.id}>{atBat?.batter.name ?? ''}</PlayerLink> })}</p>
-                    <div className="overflow-x-auto rounded-2xl bg-raised">
-                        <table className="w-full text-[13px] tabular-nums">
-                            <thead>
-                                <tr className="text-[11px] font-bold uppercase text-muted">
-                                    <th className="px-2 py-2 text-left">#</th>
-                                    <th className="px-2 py-2 text-left">{t('pro.live.type')}</th>
-                                    <th className="px-2 py-2 text-right">mph</th>
-                                    <th className="px-2 py-2 text-right">rpm</th>
-                                    <th className="px-2 py-2 text-left">{t('pro.live.result')}</th>
-                                    <th className="px-2 py-2 text-right">{t('pro.live.count')}</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-line/10">
-                                {pitches.map((pitch, index) => (
-                                    <tr key={index}>
-                                        <td className="px-2 py-1.5 text-muted">{index + 1}</td>
-                                        <td className="px-2 py-1.5 font-semibold">{pitchTypeName(pitch, lang) || '—'}</td>
-                                        <td className="px-2 py-1.5 text-right font-bold">{pitch.mph ?? '—'}</td>
-                                        <td className="px-2 py-1.5 text-right">{pitch.spin ?? '—'}</td>
-                                        <td className="px-2 py-1.5">{pitchCallName(pitch, lang)}</td>
-                                        <td className="px-2 py-1.5 text-right text-muted">{pitch.b != null && pitch.s != null ? `${pitch.b}-${pitch.s}` : ''}</td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            )}
-
-            {pitchers.length > 0 && (
-                <div className="space-y-3">
-                    <p className="eyebrow">{t('pro.live.arsenal')}</p>
-                    {(allPitchers ? pitchers : pitchers.slice(0, PITCHERS_SHOWN)).map((pitcher) => {
-                        const list = pitchesByPitcher(game.atBats, pitcher.id);
-                        const rows = arsenal(list, lang);
-                        const team = pitcher.top ? game.home : game.away;
-                        return (
-                            <div key={pitcher.id} className="overflow-hidden rounded-2xl bg-raised">
-                                <p className="flex items-center justify-between px-3 py-2 text-sm font-extrabold">
-                                    <span className="flex items-center gap-2">
-                                        <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: team.color }} />
-                                        <PlayerLink id={pitcher.id}>{pitcher.name}</PlayerLink>
+            {typed && entry.items.length > 0 && (
+                <div className="mt-3 space-y-2">
+                    <TypeStack rows={mix} total={entry.items.length} label={t('pro.vivo.pitchers.mixAria', { list: mix.map((row) => `${pitchTypeName({ type: row.type, typeDesc: null }, lang)} ${row.count}`).join(', ') })} />
+                    <ul className="grid grid-cols-2 gap-1.5 min-[400px]:grid-cols-3">
+                        {mix.map((row) => (
+                            <li key={row.type} className="flex min-w-0 items-center gap-1.5 rounded-xl bg-raised px-2 py-1.5">
+                                <span aria-hidden="true" className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: pitchColor({ type: row.type, r: 'strike' }, true) }} />
+                                <span className="min-w-0 leading-tight">
+                                    <span className="block truncate text-xs font-extrabold">{pitchTypeName({ type: row.type === '??' ? null : row.type, typeDesc: null }, lang)}</span>
+                                    <span className="block truncate text-[11px] text-muted">
+                                        {fmtMph(row.avgMph, lang) ? t('pro.vivo.pitchers.speed', { avg: fmtMph(row.avgMph, lang), max: fmtMph(row.maxMph, lang) }) : t('pro.zona.pitches', { count: row.count })}
                                     </span>
-                                    <span className="text-xs font-semibold text-muted">{t('pro.live.pitches', { count: list.length })}</span>
-                                </p>
-                                <div className="overflow-x-auto">
-                                    <table className="w-full text-[13px] tabular-nums">
-                                        <thead>
-                                            <tr className="text-[11px] font-bold uppercase text-muted">
-                                                <th className="px-3 py-1.5 text-left">{t('pro.live.type')}</th>
-                                                <th className="px-2 py-1.5 text-right">%</th>
-                                                <th className="px-2 py-1.5 text-right">{t('pro.live.avgMph')}</th>
-                                                <th className="px-2 py-1.5 text-right">{t('pro.live.maxMph')}</th>
-                                                <th className="px-2 py-1.5 text-right">{t('pro.live.strikePct')}</th>
-                                                <th className="px-3 py-1.5 text-right">{t('pro.live.whiffs')}</th>
-                                            </tr>
-                                        </thead>
-                                        <tbody className="divide-y divide-line/10">
-                                            {rows.map((row) => (
-                                                <tr key={row.type}>
-                                                    <td className="px-3 py-1.5 font-semibold">{row.name}</td>
-                                                    <td className="px-2 py-1.5 text-right">{Math.round(row.share * 100)}%</td>
-                                                    <td className="px-2 py-1.5 text-right font-bold">{row.avgMph !== null ? row.avgMph.toFixed(1) : '—'}</td>
-                                                    <td className="px-2 py-1.5 text-right">{row.maxMph ?? '—'}</td>
-                                                    <td className="px-2 py-1.5 text-right">{row.count ? `${Math.round((row.strikes / row.count) * 100)}%` : '—'}</td>
-                                                    <td className="px-3 py-1.5 text-right">{row.whiffs}</td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                </div>
-                            </div>
-                        );
-                    })}
-                    {pitchers.length > PITCHERS_SHOWN && (
-                        <button type="button" onClick={() => setAllPitchers((value) => !value)} className="h-10 w-full rounded-full bg-raised text-sm font-bold">
-                            {allPitchers ? t('pro.live.fewerPitchers') : t('pro.live.allPitchers', { count: pitchers.length })}
-                        </button>
-                    )}
-                </div>
-            )}
-
-            {hardest.length > 0 && (
-                <div>
-                    <p className="eyebrow mb-2">{t('pro.live.hardest')}</p>
-                    <ol className="divide-y divide-line/10 overflow-hidden rounded-2xl bg-raised">
-                        {hardest.map((ball) => (
-                            <li key={`${ball.atBat.i}`} className="flex items-center gap-3 px-3 py-2 text-[13px]">
-                                <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: (ball.side === 'away' ? game.away : game.home).color }} />
-                                <span className="min-w-0 flex-1">
-                                    <PlayerLink id={ball.atBat.batter.id} className="block truncate font-extrabold">{ball.atBat.batter.name}</PlayerLink>
-                                    <span className="block truncate text-xs text-muted">{eventName(ball.atBat, lang)}</span>
-                                </span>
-                                <span className="text-right tabular-nums">
-                                    <span className="block font-display text-lg font-extrabold leading-none">{ball.pitch.hit?.ev}</span>
-                                    <span className="text-[10px] font-bold uppercase text-muted">mph</span>
-                                </span>
-                                <span className="w-14 text-right text-xs text-muted tabular-nums">
-                                    {ball.pitch.hit?.la != null ? `${ball.pitch.hit.la}°` : ''}
-                                    {ball.pitch.hit?.dist ? <span className="block">{ball.pitch.hit.dist} ft</span> : null}
                                 </span>
                             </li>
                         ))}
-                    </ol>
+                    </ul>
                 </div>
             )}
-        </section>
+
+            {trend && trend.points.length > 2 && (
+                <div className="mt-3">
+                    <div className="mb-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                        <p className="min-w-0 text-xs font-bold leading-tight text-muted">{t('pro.vivo.pitchers.trend', { type: pitchTypeName({ type: trend.type, typeDesc: null }, lang) })}</p>
+                        {trend.delta !== null && (
+                            <Chip tone={trend.delta <= -1 ? 'down' : trend.delta >= 1 ? 'up' : 'neutral'}>
+                                {t('pro.vivo.pitchers.delta', { value: fmtSigned(trend.delta, 1), inning: trend.firstInning })}
+                            </Chip>
+                        )}
+                    </div>
+                    <LineChart
+                        height={120}
+                        label={t('pro.vivo.pitchers.trendAria', { name: entry.name, type: pitchTypeName({ type: trend.type, typeDesc: null }, lang), first: fmtMph(speeds[0], lang), last: fmtMph(speeds[speeds.length - 1], lang) })}
+                        yDomain={[yMin, yMax]}
+                        xDomain={[1, Math.max(2, entry.items.length)]}
+                        formatY={(value) => String(value)}
+                        series={[{ id: trend.type, name: trend.type, color: pitchColor({ type: trend.type, r: 'strike' }, true), points: trend.points.map((point) => ({ x: point.n, y: point.mph })), endDot: true }]}
+                    />
+                    <p className="text-center text-[10px] font-semibold text-muted">{t('pro.vivo.pitchers.byNumber')}</p>
+                </div>
+            )}
+
+            {points.length > 0 && (
+                <div className="mt-3">
+                    <p className="mb-1 text-xs font-bold text-muted">{t('pro.zona.move.title')}</p>
+                    <ScatterChart
+                        points={points}
+                        height={200}
+                        xDomain={[-limit, limit]}
+                        yDomain={[-limit, limit]}
+                        refX={{ value: 0 }}
+                        refY={{ value: 0 }}
+                        formatX={(value) => (value ? `${value < 0 ? '−' : ''}${Math.abs(value)}″` : '0')}
+                        formatY={(value) => (value ? `${value < 0 ? '−' : ''}${Math.abs(value)}″` : '0')}
+                        xLabel={t('pro.zona.move.x')}
+                        yLabel="IVB"
+                        label={t('pro.zona.move.aria', { name: entry.name, list: points.map((point) => point.name).join('; ') })}
+                    />
+                </div>
+            )}
+        </Enter>
+    );
+};
+
+export const LiveProPanel: React.FC<LiveProPanelProps> = ({ game, pro }) => {
+    const { t } = useTranslation();
+    const currentId = game.state === 'live' ? (game.matchup?.pitcher.id ?? null) : null;
+
+    // Lanzadores en el orden en que entraron, con sus pitcheos del juego (y su ficha PRO si llegó)
+    const entries = useMemo(() => {
+        const list: PitcherEntry[] = [];
+        for (const atBat of game.atBats) {
+            const id = atBat.pitcher.id;
+            if (!id || list.some((entry) => entry.id === id)) continue;
+            const side = atBat.top ? 'home' : 'away';
+            list.push({
+                id,
+                name: atBat.pitcher.name,
+                hand: atBat.pitcher.hand,
+                side,
+                items: pitchItems(game.atBats, pro, (item) => item.pitcher.id === id),
+                line: game.box[side].pitchers.find((row) => row.id === id) ?? null,
+                box: pro?.box[side].pitchers.find((row) => row.id === id) ?? null
+            });
+        }
+        return list;
+    }, [game.atBats, game.box, pro]);
+
+    if (!entries.length) return <ProNote tone="neutral">{t('pro.vivo.pitchers.none')}</ProNote>;
+
+    return (
+        <div className="space-y-5">
+            {pro && trackingLevel(pro) === 'none' && <ProNote tone="pending">{t('pro.vivo.pitchers.noTracking')}</ProNote>}
+            {(['away', 'home'] as const).map((side) => {
+                const list = entries.filter((entry) => entry.side === side);
+                if (!list.length) return null;
+                return (
+                    <section key={side} aria-label={game[side].name} className="space-y-3">
+                        <ModuleHeader as="h3" title={game[side].name} aside={t('pro.vivo.pitchers.total', { count: list.length })} />
+                        {list.map((entry, index) => (
+                            <PitcherCard key={entry.id} game={game} entry={entry} current={entry.id === currentId} index={index} />
+                        ))}
+                    </section>
+                );
+            })}
+        </div>
     );
 };

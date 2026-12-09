@@ -15,16 +15,31 @@ import { setLanguage } from '../i18n';
 import { enablePush, pushConfig, pushSupported, type PushStatus } from '../lib/push';
 import type { AlertKinds } from '../store/preferences';
 import { Switch } from '../components/ui/Switch';
+import { ProMorePage } from '../components/pro/mas/ProMorePage';
+import { useIsPro } from '../lib/pro';
 
-// "Más": liga, tema, idioma e instalación (antes estaban en la barra de arriba)
+// "Más": liga, tema, idioma e instalación (antes estaban en la barra de arriba). En el modo PRO es el Centro PRO
+// (components/pro/mas) con la instalación, los tipos de aviso y la invitación de siempre; el Lite sigue igual.
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
-export const MorePage: React.FC = () => {
+export const MorePage: React.FC = () =>
+    useIsPro() ? (
+        <ProMorePage>
+            <InstallRow />
+            <AlertSettings />
+            <InviteRow />
+        </ProMorePage>
+    ) : (
+        <MoreLite />
+    );
+
+const MoreLite: React.FC = () => {
     const { t, i18n } = useTranslation();
     const { leagues, activeLeague, setActiveLeague } = useLeague();
-    const { theme, setTheme, animationMode, setAnimationMode, largeText, setLargeText } = usePreferences();
+    const { theme, setTheme, animationMode: savedAnimationMode, setAnimationMode, largeText, setLargeText } = usePreferences();
     const lang = i18n.language.startsWith('en') ? 'en' : 'es';
-    const [invite, setInvite] = useState(false);
+    // «Cine» es del modo PRO: en el Lite se porta (y se ve) como «Todas»
+    const animationMode = savedAnimationMode === 'cine' ? 'all' : savedAnimationMode;
 
     return (
         <div className="space-y-6 px-4 pt-5">
@@ -122,20 +137,7 @@ export const MorePage: React.FC = () => {
 
             <AlertSettings />
 
-            {/* Pasarle El Play a alguien: los pasos para instalar la web en otro teléfono, según su navegador */}
-            <section className="card overflow-hidden">
-                <button type="button" onClick={() => setInvite(true)} className="flex w-full items-center gap-3 p-4 text-left">
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised">
-                        <Share2 className="h-[18px] w-[18px]" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                        <span className="block font-semibold">{t('install.invite.row')}</span>
-                        <span className="block text-sm text-muted">{t('install.invite.rowHint')}</span>
-                    </span>
-                    <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted" />
-                </button>
-            </section>
-            <InviteSheet open={invite} onClose={() => setInvite(false)} />
+            <InviteRow />
 
             <section className="card flex items-center gap-3 p-4">
                 <LogoMark size={44} />
@@ -150,6 +152,29 @@ export const MorePage: React.FC = () => {
                 </Link>
             </section>
         </div>
+    );
+};
+
+/** Pasarle El Play a alguien: los pasos para instalar la web en otro teléfono, según su navegador */
+const InviteRow: React.FC = () => {
+    const { t } = useTranslation();
+    const [invite, setInvite] = useState(false);
+    return (
+        <>
+            <section className="card overflow-hidden">
+                <button type="button" onClick={() => setInvite(true)} className="flex w-full items-center gap-3 p-4 text-left">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised">
+                        <Share2 className="h-[18px] w-[18px]" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                        <span className="block font-semibold">{t('install.invite.row')}</span>
+                        <span className="block text-sm text-muted">{t('install.invite.rowHint')}</span>
+                    </span>
+                    <ChevronRight className="h-[18px] w-[18px] shrink-0 text-muted" />
+                </button>
+            </section>
+            <InviteSheet open={invite} onClose={() => setInvite(false)} />
+        </>
     );
 };
 

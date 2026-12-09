@@ -16,7 +16,8 @@ import { countedEntry, entryKey, rulesOf, gameStarted, isLocked, lineText, pickP
 import { SEASON_TOP, useFanEntry, useFanProfile, useSeasonRanking, withRanks, type FanDay } from '../../lib/fans';
 import { SeasonView, type KpiKey } from './SeasonView';
 
-export const FAN_GRADIENT = 'linear-gradient(135deg, #1e4fd8 0%, #6d28d9 55%, #e11d48 100%)';
+// El degradado de la marca sale de la variable del kit PRO (styles.css): el mismo en el Lite y en el PRO
+export const FAN_GRADIENT = 'var(--pro-gradient)';
 
 type T = (key: string, options?: Record<string, unknown>) => string;
 
