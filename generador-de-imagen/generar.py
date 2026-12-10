@@ -257,7 +257,10 @@ def configure(comfy, args):
     if not unet or args.unet and args.unet.lower().endswith('.gguf'):
         unet = args.unet or pick(comfy.options('UnetLoaderGGUF', 'unet_name'), edit, (r'q5', r'q4_k_m'))
         gguf = bool(unet)
-    clip = args.clip or pick(comfy.options('CLIPLoader', 'clip_name'), [r'qwen', r'2\.5.?vl'], (r'fp8',))
+    # El codificador nvfp4 (5,7 GB en vez de 8,7) deja más RAM libre con 32 GB: en la 5070 cada retrato tarda ~85 s en vez
+    # de ~105 y sale igual. Si no está, el fp8.
+    clips = comfy.options('CLIPLoader', 'clip_name')
+    clip = args.clip or pick(clips, [r'qwen', r'2\.5.?vl', r'nvfp4']) or pick(clips, [r'qwen', r'2\.5.?vl'], (r'fp8',))
     vae = args.vae or pick(comfy.options('VAELoader', 'vae_name'), [r'qwen', r'image', r'vae'])
     # La LoRA Lightning de la misma versión del modelo (2509 con 2509), de preferencia la de 4 pasos
     version = re.search(r'25\d\d', unet or '')
