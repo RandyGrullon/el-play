@@ -29,6 +29,7 @@ from generar import FOTOS, ROOT, TEAMS, generic_photo, get_json, http, ids_arg, 
 from PIL import Image  # noqa: E402
 
 SEARCH = 'https://site.api.espn.com/apis/common/v3/search'
+SEARCH_WEB = 'https://site.web.api.espn.com/apis/search/v2'
 ATHLETE = 'https://site.web.api.espn.com/apis/common/v3/sports/baseball/mlb/athletes/{id}'
 CORE = 'https://sports.core.api.espn.com/v2/sports/baseball/leagues/mlb/athletes/{id}'
 STATS = 'https://statsapi.mlb.com/api/v1/people/{id}'
@@ -79,6 +80,13 @@ def espn_match(name, birth):
     plain = ''.join(char for char in unicodedata.normalize('NFD', name) if not unicodedata.combining(char))
     query = urllib.parse.urlencode({'query': ' '.join(plain.split()), 'limit': 50, 'type': 'player'})
     items = (espn_get(f'{SEARCH}?{query}') or {}).get('items', [])
+    # Esa búsqueda no encuentra a algunos (Lourdes Gurriel Jr.): la del sitio de ESPN sí
+    if not items:
+        web = urllib.parse.urlencode({'region': 'us', 'lang': 'en', 'limit': 10, 'query': ' '.join(plain.replace('.', '').split())})
+        for group in (espn_get(f'{SEARCH_WEB}?{web}') or {}).get('results', []):
+            if group.get('type') == 'player':
+                items += [{'id': content['uid'].split('~a:')[-1], 'displayName': content.get('displayName', ''), 'sport': 'baseball'}
+                          for content in group.get('contents', []) if '~l:10~a:' in content.get('uid', '')]
     for item in items:
         if item.get('sport') != 'baseball' or name_key(item.get('displayName', '')) != name_key(name):
             continue
