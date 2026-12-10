@@ -16,6 +16,7 @@ import io
 import json
 import sys
 import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -74,7 +75,9 @@ def has_mlb_photo(pid):
 
 def espn_match(name, birth):
     """El pelotero de ESPN (béisbol) con el mismo nombre que nació el mismo día; None si no hay o no coincide la fecha"""
-    query = urllib.parse.urlencode({'query': name, 'limit': 10, 'type': 'player'})
+    # Sin acentos y con muchos resultados: con «Luis García» ESPN devuelve otros y con 10 no salía el que era
+    plain = ''.join(char for char in unicodedata.normalize('NFD', name) if not unicodedata.combining(char))
+    query = urllib.parse.urlencode({'query': ' '.join(plain.split()), 'limit': 50, 'type': 'player'})
     items = (espn_get(f'{SEARCH}?{query}') or {}).get('items', [])
     for item in items:
         if item.get('sport') != 'baseball' or name_key(item.get('displayName', '')) != name_key(name):
@@ -131,6 +134,7 @@ def main():
     parser.add_argument('--solo', type=ids_arg, default=set(), help='solo estos ids')
     parser.add_argument('--carpeta', default=str(ROOT / 'avatares'), help='carpeta de trabajo (por defecto avatares/)')
     parser.add_argument('--temporada', type=int, help='otra temporada (por defecto la actual)')
+    parser.add_argument('--reintentar', action='store_true', help='buscar otra vez a los que no se encontraron antes')
     args = parser.parse_args()
 
     base = Path(args.carpeta).resolve()
@@ -138,6 +142,8 @@ def main():
     folder.mkdir(parents=True, exist_ok=True)
     record_path = folder / 'espn.json'
     record = json.loads(record_path.read_text(encoding='utf-8')) if record_path.exists() else {}
+    if args.reintentar:
+        record = {key: entry for key, entry in record.items() if entry.get('estado') == 'ok' or (args.solo and int(key) not in args.solo)}
     manifest_path = base / 'salida' / 'manifest.json'
     manifest = {entry['personId']: entry for entry in json.loads(manifest_path.read_text(encoding='utf-8'))} if manifest_path.exists() else {}
     season, players = load_players(args.temporada)
