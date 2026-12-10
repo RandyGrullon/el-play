@@ -22,6 +22,7 @@ import io
 import json
 import os
 import re
+import shutil
 import sys
 import time
 import unicodedata
@@ -64,12 +65,20 @@ The cap and jersey are brand new: nothing from the cap or jersey in image 1 rema
 Head and shoulders, facing the camera, neutral confident expression, centered, the whole head and cap inside the frame with clear space above the cap.
 Soft studio lighting, 85mm lens, sharp focus on the eyes, natural skin texture with pores.
 Plain dark studio background with a subtle {color} tint.
-Photorealistic photograph. No text, no letters, no numbers, no watermark, no sponsor patches, no logo on the jersey (no Nike swoosh or any brand mark), no other logos."""
+The whole cap is {color}, brim included, with no piping or trim of another color.
+Photorealistic photograph. No text, no letters, no numbers, no watermark, no sponsor patches, no logo on the jersey, no other logos."""
 # El modelo tiende a dejar el logo de la gorra de la foto (el pajarito de los Orioles, la S de Seattle): se le pide
 # que la marca de la imagen 2 sea la única de la gorra
 CAP_LOGO = ('with only the logo shown in image 2 embroidered on the front panel of the cap, copied exactly with the same shapes '
             'and colors as image 2; no other emblem, letter or symbol on the cap')
 CAP_PLAIN = 'with a plain front panel and no logo'
+# Segunda pasada sobre el retrato ya hecho: el modelo pone solo el logo de Nike de los uniformes de MLB (en el cuello o
+# abajo a la izquierda del pecho), aunque la foto lo tenga tapado y aunque se le pida que no. Pedírselo a una edición
+# aparte sí lo borra, sin tocar la cara (en la revisión de los 444 tenían una marca 94).
+CLEAN = ('Edit image 1: remove any small logo, emblem, tag or lettering from the jersey, including the chest, the bottom '
+         'corners of the picture and the shirt visible under the collar, so the jersey fabric is plain and uniform there. '
+         'Change nothing else at all: the same face, expression, skin, hair, beard, cap, cap logo, jersey colors and trim, '
+         'background, lighting and framing.')
 NEGATIVE = ('cartoon, illustration, anime, 3d render, painting, plastic skin, airbrushed, different person, distorted face, '
             'deformed logo, misspelled text, letters, watermark, extra fingers, cropped head, logo from another team, bird logo')
 
@@ -257,10 +266,9 @@ def configure(comfy, args):
     if not unet or args.unet and args.unet.lower().endswith('.gguf'):
         unet = args.unet or pick(comfy.options('UnetLoaderGGUF', 'unet_name'), edit, (r'q5', r'q4_k_m'))
         gguf = bool(unet)
-    # El codificador nvfp4 (5,7 GB en vez de 8,7) deja más RAM libre con 32 GB: en la 5070 cada retrato tarda ~85 s en vez
-    # de ~105 y sale igual. Si no está, el fp8.
-    clips = comfy.options('CLIPLoader', 'clip_name')
-    clip = args.clip or pick(clips, [r'qwen', r'2\.5.?vl', r'nvfp4']) or pick(clips, [r'qwen', r'2\.5.?vl'], (r'fp8',))
+    # El codificador fp8. El nvfp4 (--clip qwen_2.5_vl_7b_nvfp4.safetensors) es ~20 s más rápido por retrato, pero en la
+    # revisión de los 444 salieron mal bastantes más (39 % contra 23 % con las mismas fotos de MLB)
+    clip = args.clip or pick(comfy.options('CLIPLoader', 'clip_name'), [r'qwen', r'2\.5.?vl'], (r'fp8',))
     vae = args.vae or pick(comfy.options('VAELoader', 'vae_name'), [r'qwen', r'image', r'vae'])
     # La LoRA Lightning de la misma versión del modelo (2509 con 2509), de preferencia la de 4 pasos
     version = re.search(r'25\d\d', unet or '')
@@ -285,8 +293,9 @@ def configure(comfy, args):
     }
 
 
-def build_graph(setup, photo, logo, prompt, seed, person_id):
-    """Flujo de Qwen-Image-Edit en formato API: foto (imagen 1) + gorra con el logo (imagen 2, opcional) → retrato"""
+def build_graph(setup, photo, logo, prompt, seed, person_id, clean=False):
+    """Flujo de Qwen-Image-Edit en formato API: foto (imagen 1) + gorra con el logo (imagen 2, opcional) → retrato.
+    Con clean, en el mismo flujo una segunda edición borra las marcas de la camiseta (CLEAN), sin volver a cargar nada."""
     graph = {
         '1': {'class_type': 'UnetLoaderGGUF', 'inputs': {'unet_name': setup['unet']}} if setup['gguf'] else
              {'class_type': 'UNETLoader', 'inputs': {'unet_name': setup['unet'], 'weight_dtype': 'default'}},
@@ -314,7 +323,16 @@ def build_graph(setup, photo, logo, prompt, seed, person_id):
         'model': model, 'seed': seed, 'steps': setup['steps'], 'cfg': setup['cfg'], 'sampler_name': 'euler', 'scheduler': 'simple',
         'positive': ['9', 0], 'negative': ['10', 0], 'latent_image': ['11', 0], 'denoise': 1.0}}
     graph['13'] = {'class_type': 'VAEDecode', 'inputs': {'samples': ['12', 0], 'vae': ['3', 0]}}
-    graph['14'] = {'class_type': 'SaveImage', 'inputs': {'images': ['13', 0], 'filename_prefix': f'elplay/{person_id}'}}
+    result = ['13', 0]
+    if clean:
+        graph['15'] = {'class_type': 'TextEncodeQwenImageEditPlus', 'inputs': {'clip': ['2', 0], 'vae': ['3', 0], 'prompt': CLEAN, 'image1': result}}
+        graph['16'] = {'class_type': 'TextEncodeQwenImageEditPlus', 'inputs': {'clip': ['2', 0], 'vae': ['3', 0], 'prompt': '', 'image1': result}}
+        graph['17'] = {'class_type': 'KSampler', 'inputs': {
+            'model': model, 'seed': seed + 1, 'steps': setup['steps'], 'cfg': setup['cfg'], 'sampler_name': 'euler', 'scheduler': 'simple',
+            'positive': ['15', 0], 'negative': ['16', 0], 'latent_image': ['11', 0], 'denoise': 1.0}}
+        graph['18'] = {'class_type': 'VAEDecode', 'inputs': {'samples': ['17', 0], 'vae': ['3', 0]}}
+        result = ['18', 0]
+    graph['14'] = {'class_type': 'SaveImage', 'inputs': {'images': result, 'filename_prefix': f'elplay/{person_id}'}}
     return graph
 
 
@@ -393,8 +411,11 @@ def fetch_photo(player, team_photos, folder, seen):
         meta.write_text(json.dumps({'fuente': 'manual', 'archivo': manual.name}), encoding='utf-8')
         return 'manual'
     if target.exists() and meta.exists():
-        if not generic_photo(Image.open(target), player['id'], seen):
-            return json.loads(meta.read_text(encoding='utf-8'))['fuente']
+        saved = json.loads(meta.read_text(encoding='utf-8'))
+        # Las de ligas menores bajadas antes venían recortadas a la cara (sin la gorra completa ni los hombros): otra vez
+        stale = saved['fuente'] == 'milb' and saved.get('encuadre') != 'pad'
+        if not stale and not generic_photo(Image.open(target), player['id'], seen):
+            return saved['fuente']
         # Bajada antes de saber reconocerla: fuera
         target.unlink()
         meta.unlink()
@@ -404,7 +425,9 @@ def fetch_photo(player, team_photos, folder, seen):
     if team:
         candidates.append(('equipo', team if team.startswith('http') else API + team))
     candidates.append(('silo', f"{FOTOS}/c_pad,ar_1:1,w_640,q_auto:best/v1/people/{player['id']}/headshot/silo/current"))
-    candidates.append(('milb', f"{FOTOS}/c_fill,g_face,ar_1:1,w_640,q_auto:best/v1/people/{player['id']}/headshot/milb/current"))
+    # La de ligas menores con el mismo encuadre que la de MLB (gorra completa y hombros), no recortada a la cara: así el
+    # logo viejo y el del pecho caen donde se tapan y la barba no
+    candidates.append(('milb', f"{FOTOS}/c_pad,ar_1:1,w_640,q_auto:best/v1/people/{player['id']}/headshot/milb/current"))
     for source, url in candidates:
         raw = http(url, missing_ok=True)
         if not raw:
@@ -423,7 +446,7 @@ def fetch_photo(player, team_photos, folder, seen):
         photo.thumbnail((1024, 1024), Image.LANCZOS)
         photo.save(target)
         seen[photo_hash(photo)] = player['id']
-        meta.write_text(json.dumps({'fuente': source}), encoding='utf-8')
+        meta.write_text(json.dumps({'fuente': source, **({'encuadre': 'pad'} if source == 'milb' else {})}), encoding='utf-8')
         return source
     return None
 
@@ -432,7 +455,9 @@ def without_old_logo(pid, source, photos_dir, folder):
     """La foto que va al modelo. En las de MLB (silo y milb) el frente de la gorra se desenfoca: si no, el modelo copia
     el logo del equipo de Grandes Ligas (el pajarito de los Orioles, la S de Seattle, la NY de los Mets). También el
     pecho del lado izquierdo de la foto, donde va el logo de Nike de los uniformes de MLB (si no, sale en la camiseta
-    nueva). La cara queda igual: el logo de la gorra va arriba del ala y los ojos bastante más abajo."""
+    nueva). La cara queda igual: el logo de la gorra va arriba del ala y los ojos bastante más abajo.
+    Se tapan con el color que domina alrededor (el de la gorra, el de la camiseta), no desenfocados: una mancha borrosa en
+    ese sitio el modelo la volvía a dibujar como logo."""
     photo = photos_dir / f'{pid}.png'
     # Las manuales también suelen traer la gorra de Grandes Ligas (y van con el mismo encuadre)
     if source not in ('silo', 'milb', 'manual'):
@@ -443,10 +468,13 @@ def without_old_logo(pid, source, photos_dir, folder):
         width, height = image.size
         for left, top, right, bottom in ((0.30, 0.01, 0.70, 0.27), (0.06, 0.74, 0.38, 0.97)):
             box = (int(width * left), int(height * top), int(width * right), int(height * bottom))
-            region = image.crop(box).filter(ImageFilter.GaussianBlur(radius=width * 0.045))
-            mask = Image.new('L', (box[2] - box[0], box[3] - box[1]), 0)
+            region = image.crop(box)
+            # El color que más se repite en la zona (la mediana de cada canal), con una textura suave encima
+            median = tuple(sorted(channel.getdata())[channel.width * channel.height // 2] for channel in region.split())
+            fill = Image.blend(Image.new('RGB', region.size, median), region.filter(ImageFilter.GaussianBlur(radius=width * 0.06)), 0.25)
+            mask = Image.new('L', region.size, 0)
             ImageDraw.Draw(mask).ellipse((0, 0, mask.width - 1, mask.height - 1), fill=255)
-            image.paste(region, box[:2], mask.filter(ImageFilter.GaussianBlur(radius=width * 0.02)))
+            image.paste(fill, box[:2], mask.filter(ImageFilter.GaussianBlur(radius=width * 0.02)))
         image.save(target)
     return target
 
@@ -589,6 +617,33 @@ render();
 '''
 
 
+def clean_existing(comfy, setup, ids, manifest, manifest_path, out_dir, folder):
+    """--limpiar: solo la segunda pasada (CLEAN) sobre retratos ya hechos, sin rehacerlos. El de antes queda en
+    avatares/fuentes/limpiar/{id}-antes.webp."""
+    folder.mkdir(parents=True, exist_ok=True)
+    ids = [pid for pid in ids if manifest.get(pid, {}).get('status') == 'ok' and (out_dir / f'{pid}.webp').exists()]
+    log(f'Por limpiar: {len(ids)}')
+    for index, pid in enumerate(ids, 1):
+        entry = manifest[pid]
+        started = time.time()
+        current = out_dir / f'{pid}.webp'
+        backup = folder / f'{pid}-antes.webp'
+        if not backup.exists():
+            shutil.copy2(current, backup)
+        still = folder / f'{pid}.png'
+        Image.open(backup).convert('RGB').resize((setup['size'], setup['size']), Image.LANCZOS).save(still)
+        try:
+            image = comfy.upload(still, f'elplay-limpiar-{pid}.png')
+            raw = comfy.run(build_graph(setup, image, None, CLEAN, (pid * 31) % (2 ** 48), f'limpiar-{pid}'))
+            finish(raw, entry['teamId'], entry.get('logo') == 'insignia', current)
+        except Exception as error:
+            log(f"[{index}/{len(ids)}] {entry['name']}: falló ({error})")
+            continue
+        manifest[pid] = {**entry, 'limpio': True, 'generado': datetime.now().isoformat(timespec='seconds')}
+        write_manifest(manifest_path, manifest)
+        log(f"[{index}/{len(ids)}] {entry['name']}: limpio en {time.time() - started:.0f} s")
+
+
 # ------------------------------------------------------------------------------------------------ principal
 
 def main():
@@ -612,6 +667,8 @@ def main():
     parser.add_argument('--vae', help='archivo del VAE')
     parser.add_argument('--lora', help='archivo de la LoRA Lightning')
     parser.add_argument('--sin-lora', action='store_true', help='no usar la LoRA Lightning (más lento, a veces más fino)')
+    parser.add_argument('--limpiar', type=ids_arg, default=set(), help='solo borrar las marcas de la camiseta de estos retratos ya hechos')
+    parser.add_argument('--sin-limpiar', action='store_true', help='no hacer la segunda pasada que borra las marcas de la camiseta')
     parser.add_argument('--api', help=argparse.SUPPRESS)
     parser.add_argument('--fotos', help=argparse.SUPPRESS)
     args = parser.parse_args()
@@ -621,11 +678,15 @@ def main():
     FOTOS = (args.fotos or FOTOS).rstrip('/')
     base = Path(args.carpeta).resolve()
     photos_dir, refs_dir, out_dir = base / 'fuentes' / 'fotos', base / 'fuentes' / 'referencias', base / 'salida'
-    plain_dir = base / 'fuentes' / 'sin-logo'
+    # sin-logo-2: tapadas con el color de alrededor (las de sin-logo estaban desenfocadas)
+    plain_dir = base / 'fuentes' / 'sin-logo-2'
     for folder in (photos_dir, refs_dir, out_dir, plain_dir):
         folder.mkdir(parents=True, exist_ok=True)
     manifest_path = out_dir / 'manifest.json'
     manifest = load_manifest(manifest_path)
+    # avatares/fuentes/pistas.json: {"id": "He has long dreadlocks…"}, de lo que se ve en la foto de cada uno
+    hints_path = base / 'fuentes' / 'pistas.json'
+    hints = json.loads(hints_path.read_text(encoding='utf-8')) if hints_path.exists() else {}
 
     if args.pagina:
         write_page(base, manifest)
@@ -661,6 +722,11 @@ def main():
         missing = [str(LOGOS / f'{tid}-gorra.png') for tid in TEAMS if not (LOGOS / f'{tid}-gorra.png').exists()]
         log('Logos: ' + ('faltan ' + ', '.join(missing) if missing else 'los 6 están'))
         return
+    if args.limpiar:
+        clean_existing(comfy, setup, sorted(args.limpiar), manifest, manifest_path, out_dir, base / 'fuentes' / 'limpiar')
+        write_page(base, manifest)
+        if not (args.rehacer or args.insignia or args.solo):
+            return
 
     season, players = load_players(args.temporada)
     log(f'Temporada {season}: {len(players)} peloteros')
@@ -720,8 +786,11 @@ def main():
                 photo = comfy.upload(without_old_logo(pid, source, photos_dir, plain_dir), f'elplay-{pid}.png')
                 logo = None if pid in args.insignia else comfy.upload(cap_reference(team_id, refs_dir), f'elplay-gorra-{team_id}.png')
                 prompt = PROMPT.format(color=team['color'], trim=team['trim'], cap=CAP_PLAIN if pid in args.insignia else CAP_LOGO)
+                # Pista de ese pelotero (dreads, trenzas, barba larga…): solo a quien los tiene, o se los pone a todos
+                if str(pid) in hints:
+                    prompt += '\n' + hints[str(pid)]
                 seed = (pid * 1009 + entry['intentos'] * 7919) % (2 ** 48)
-                raw = comfy.run(build_graph(setup, photo, logo, prompt, seed, pid))
+                raw = comfy.run(build_graph(setup, photo, logo, prompt, seed, pid, clean=not args.sin_limpiar))
                 finish(raw, team_id, pid in args.insignia, out_dir / f'{pid}.webp')
             except SetupError as error:
                 sys.exit(str(error))
