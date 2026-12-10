@@ -459,8 +459,12 @@ def without_old_logo(pid, source, photos_dir, folder):
     Se tapan con el color que domina alrededor (el de la gorra, el de la camiseta), no desenfocados: una mancha borrosa en
     ese sitio el modelo la volvía a dibujar como logo."""
     photo = photos_dir / f'{pid}.png'
-    # Las manuales también suelen traer la gorra de Grandes Ligas (y van con el mismo encuadre)
+    # Las manuales también suelen traer la gorra de Grandes Ligas (y van con el mismo encuadre), salvo las que están en
+    # fuentes/manuales/sin-tapar.txt: fotos sin gorra, donde arriba está el pelo y no un logo
     if source not in ('silo', 'milb', 'manual'):
+        return photo
+    keep = photos_dir.parent / 'manuales' / 'sin-tapar.txt'
+    if source == 'manual' and keep.exists() and str(pid) in keep.read_text().replace(' ', '').split(','):
         return photo
     target = folder / f'{pid}.png'
     if not target.exists() or target.stat().st_mtime < photo.stat().st_mtime:
