@@ -87,6 +87,7 @@ NEGATIVE = ('cartoon, illustration, anime, 3d render, painting, plastic skin, ai
 GENERIC_PHOTOS = (
     '00000000400910130c0f023f02bf003f02bf017f08ef04df017f00ffc0fc60f9',  # home plate (silo)
     '00000000000180004001200300370c0f02bf003f00ff023f086f04df02bf00ff',  # home plate (milb)
+    '6009600960096869661961796879617960f960f9617960f960e960d969296089',  # home plate (milb con el encuadre completo, c_pad)
     '00b00f881e405a245a245e425c253a263c125a241c242d482c488e4e7d45cc24',  # silueta genérica (silo)
     '22085e04bde062126809680968097821f019e808d008f40968097412b412b422',  # silueta genérica (milb)
 )
@@ -153,10 +154,12 @@ def save_atomic(path, text):
 # ------------------------------------------------------------------------------------------------ ComfyUI
 
 class Comfy:
-    def __init__(self, url):
+    def __init__(self, url, wait_min=20):
         self.url = url.rstrip('/')
         self.client = uuid.uuid4().hex
         self.info = {}
+        # Cuánto se espera cada retrato (con una tarjeta lenta, como la Intel Arc de la laptop, hace falta más)
+        self.wait = wait_min * 60
 
     def json(self, path, body=None, timeout=60):
         data = json.dumps(body).encode() if body is not None else None
@@ -203,8 +206,9 @@ class Comfy:
         answer = json.loads(raw)
         return f"{answer['subfolder']}/{answer['name']}" if answer.get('subfolder') else answer['name']
 
-    def run(self, graph, timeout=1200):
+    def run(self, graph, timeout=None):
         """Encola el grafo, espera a que termine y devuelve los bytes de la primera imagen guardada"""
+        timeout = timeout or self.wait
         try:
             queued = self.json('/prompt', {'prompt': graph, 'client_id': self.client})
         except RuntimeError as error:
@@ -662,6 +666,7 @@ def main():
     parser.add_argument('--pagina', action='store_true', help='solo rehace avatares/revision.html')
     parser.add_argument('--limite', type=int, default=0, help='parar después de N retratos')
     parser.add_argument('--comfy', default='http://127.0.0.1:8188', help='dirección de ComfyUI')
+    parser.add_argument('--espera', type=int, default=20, help='minutos que se espera cada retrato antes de darlo por fallado')
     parser.add_argument('--carpeta', default=str(ROOT / 'avatares'), help='carpeta de trabajo (por defecto avatares/)')
     parser.add_argument('--tamano', type=int, default=1024, help='lado de la imagen que genera ComfyUI')
     parser.add_argument('--pasos', type=int, help='pasos del muestreo (por defecto 4/8 con Lightning, 30 sin ella)')
@@ -711,7 +716,7 @@ def main():
             write_page(base, manifest)
             return
 
-    comfy = Comfy(args.comfy)
+    comfy = Comfy(args.comfy, args.espera)
     try:
         setup = configure(comfy, args)
     except SetupError as error:
