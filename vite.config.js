@@ -2,6 +2,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { VitePWA } from 'vite-plugin-pwa'
 import { readFileSync } from 'node:fs'
+import { retratos } from './retratos.vite.js'
 
 const API_PORT = process.env.API_PORT || 5001
 
@@ -27,6 +28,7 @@ export default defineConfig({
   },
   plugins: [
     react(),
+    retratos(),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['logo.svg', 'icons/logo-v2.svg', 'icons/apple-touch-icon-v2.png'],
@@ -46,6 +48,16 @@ export default defineConfig({
               cacheName: 'el-play-api',
               networkTimeoutSeconds: 8,
               expiration: { maxEntries: 80, maxAgeSeconds: 2 * 24 * 60 * 60 }
+            }
+          },
+          {
+            // Retratos de los peloteros: la dirección lleva su versión (?v=), así que lo guardado no se pone viejo
+            urlPattern: ({ url }) => url.pathname.startsWith('/retratos/') && url.pathname.endsWith('.webp'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'el-play-retratos',
+              expiration: { maxEntries: 500, maxAgeSeconds: 60 * 24 * 60 * 60 },
+              cacheableResponse: { statuses: [200] }
             }
           },
           {

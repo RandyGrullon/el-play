@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { photoSources, rememberMiss, usePhotoIndex } from '../../lib/photos';
 
-// Foto del pelotero con respaldos (ver lib/photos.ts): uniforme del equipo LIDOM si lo publica, MLB, MiLB
-// y por último sus iniciales. Con `team` lleva el logo del equipo LIDOM en una esquina.
+// Foto del pelotero con respaldos (ver lib/photos.ts): su retrato con el uniforme LIDOM, la foto del equipo si la
+// publica, MLB, MiLB y por último sus iniciales. Con `team` lleva el logo del equipo LIDOM en una esquina.
 
 const initials = (name: string) =>
     name

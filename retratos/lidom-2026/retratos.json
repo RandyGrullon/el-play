@@ -613,7 +613,7 @@
     "nombre": "Chris Vallimont",
     "equipo": "Toros",
     "archivo": "681808.webp",
-    "por_rehacer": false
+    "por_rehacer": true
   },
   {
     "id": 703655,
@@ -739,7 +739,7 @@
     "nombre": "Gerson Moreno",
     "equipo": "Toros",
     "archivo": "642575.webp",
-    "por_rehacer": false
+    "por_rehacer": true
   },
   {
     "id": 665482,
@@ -1887,7 +1887,7 @@
     "nombre": "Jared Wetherbee",
     "equipo": "Gigantes",
     "archivo": "695244.webp",
-    "por_rehacer": false
+    "por_rehacer": true
   },
   {
     "id": 800473,
@@ -2069,7 +2069,7 @@
     "nombre": "Ronel Blanco",
     "equipo": "Gigantes",
     "archivo": "669854.webp",
-    "por_rehacer": false
+    "por_rehacer": true
   },
   {
     "id": 669243,
@@ -2139,7 +2139,7 @@
     "nombre": "Yovanny Cruz",
     "equipo": "Gigantes",
     "archivo": "672442.webp",
-    "por_rehacer": false
+    "por_rehacer": true
   },
   {
     "id": 814305,
@@ -2468,7 +2468,7 @@
     "nombre": "Mauricio Estrella",
     "equipo": "Escogido",
     "archivo": "800442.webp",
-    "por_rehacer": false
+    "por_rehacer": true
   },
   {
     "id": 631222,

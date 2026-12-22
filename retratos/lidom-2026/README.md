@@ -15,4 +15,5 @@ Lightning, las dos Apache-2.0): cada uno sale de la foto real del pelotero, con 
   (Luis Rodríguez, Mike Rosario, Hansel Marcelino, Spencer Bauer y Koh Nakagawa) y **2** sin ninguna foto de frente
   (Carlos Jorge y Jesús Báez).
 
-La app todavía no los usa: conectarla es otro paso.
+La web y la app los muestran como primera foto de cada pelotero (solo con su equipo LIDOM y solo los que no están
+`por_rehacer`): cada build de la web los publica en `/retratos/lidom-2026/` con su índice (ver `retratos.vite.js`).

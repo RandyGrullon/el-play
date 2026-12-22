@@ -147,6 +147,18 @@ describe('fotos de peloteros', () => {
         expect(photoSources(null, 'Jhon Núñez', null, index, 120)).toEqual([]);
     });
 
+    it('el retrato con su uniforme va primero, pero solo con su equipo LIDOM', () => {
+        const withRetratos = { ...index, retratos: { '660000': { t: 668, v: 'abc12345' }, '660001': { t: 669, v: 'def67890' } } };
+        const sources = photoSources(660000, 'Jhon Núñez', 668, withRetratos, 120);
+        expect(sources.map((source) => source.kind)).toEqual(['retrato', 'team', 'mlb', 'milb']);
+        expect(sources[0].url).toBe('/retratos/lidom-2026/660000.webp?v=abc12345');
+        // Sin equipo en pantalla también va; con otro equipo (Serie del Caribe, Clásico) no
+        expect(photoSources(660000, 'Jhon Núñez', null, withRetratos, 120)[0].kind).toBe('retrato');
+        expect(photoSources(660000, 'Jhon Núñez', 999, withRetratos, 120).map((source) => source.kind)).toEqual(['mlb', 'milb']);
+        // Las Estrellas con su id viejo
+        expect(photoSources(660001, 'Pedro Prueba', 673, withRetratos, 120)[0].kind).toBe('retrato');
+    });
+
     it('misma clave que el servidor', () => {
         expect(nameKey('Bryan De La Cruz')).toBe('bryandelacruz');
         expect(nameKey('Rudy Martin Jr.')).toBe('rudymartin');

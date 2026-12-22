@@ -32,8 +32,8 @@ Todo corre en esta PC, con ComfyUI y la 5070, sin servicios de pago.
 - **Primero, `git pull`** de `el-play`. Si vas a tocar la app, también de `el-play` en la rama `app-movil`.
 - **Los datos se quedan en la PC.** Todo lo generado va a `avatares/`, que está en `.gitignore`.
   - **No corras `scripts/subir-avatares.js`.**
-  - **No conectes la app** a los retratos ni a los clips.
-  - Randy tiene que hablar primero con la LIDOM sobre las fotos y los logos. Él te dirá cuándo.
+  - Los retratos aprobados se suben a `retratos/lidom-2026/` por PR a `main` (como el #1). La web y la app ya muestran los que no están `por_rehacer`: al rehacer uno, ponle `por_rehacer: false` en `retratos.json`.
+  - **No conectes la app** a los clips animados.
 - **Misma persona.** No se inventan caras, no se cambia la edad y no se aclara ni se oscurece la piel. Si el pelotero no tiene foto, queda sin retrato.
 - **Sin texto en las imágenes.** Nada de letras, números, nombres ni patrocinadores.
 - **Nada de llaves ni contraseñas.** Si algo pide una llave (por ejemplo `GEMINI_API_KEY`), Randy la pone él. Tú no la ves, no la escribes en archivos y no la pegas en comandos.

@@ -6,7 +6,7 @@ Este generador hace un retrato **fotográfico y realista** de cada pelotero de l
 - **El uniforme:** lleva el de su equipo, con el **logo en la gorra**.
 - **El estilo:** foto de estudio del día de medios, igual para todos, con fondo liso y la cabeza centrada (la app los muestra en círculo).
 
-Los retratos reemplazan las fotos de terceros que usa la app hoy. Se guardan en Supabase (tabla `player_avatars`). Cuando estén arriba, Claude conecta la app para mostrarlos.
+Los retratos reemplazan las fotos de terceros. Van en `retratos/lidom-2026/` (por PR a `main`) y la web y la app ya los muestran: cada build publica los que no están `por_rehacer` (ver `retratos.vite.js`).
 
 ## Qué hay en el repositorio
 

@@ -1,21 +1,34 @@
 // Fotos de peloteros, de la más LIDOM a la más genérica:
-// 1) la del equipo con su uniforme (solo los equipos que la publican; el servidor las sirve en /api/v2/photos),
-// 2) la oficial de MLB (recorte sin fondo), 3) la de ligas menores de MLB (MiLB: casi todo LIDOM la tiene),
+// 1) su retrato con el uniforme de su equipo LIDOM (retratos/lidom-2026; la web los sirve en /retratos/lidom-2026/),
+// 2) la del equipo con su uniforme (solo los equipos que la publican; el servidor las sirve en /api/v2/photos),
+// 3) la oficial de MLB (recorte sin fondo), 4) la de ligas menores de MLB (MiLB: casi todo LIDOM la tiene),
 // y si ninguna existe, las iniciales en el color del equipo.
 import { useQuery } from '@tanstack/react-query';
 
-export interface PhotoIndex {
-    teams: Record<string, Record<string, string>>;
+/** Retrato listo de un pelotero: su equipo LIDOM (el del uniforme) y la versión del archivo */
+export interface Retrato {
+    t: number;
+    v: string;
 }
 
-export type PhotoKind = 'team' | 'mlb' | 'milb';
+export interface PhotoIndex {
+    teams: Record<string, Record<string, string>>;
+    /** Por id del pelotero (ver retratos.vite.js) */
+    retratos?: Record<string, Retrato>;
+}
+
+export type PhotoKind = 'retrato' | 'team' | 'mlb' | 'milb';
 export interface PhotoSource {
     url: string;
     kind: PhotoKind;
 }
 
 const MLB = 'https://img.mlbstatic.com/mlb-photos/image/upload';
+const RETRATOS = '/retratos/lidom-2026/';
 const EMPTY: PhotoIndex = { teams: {} };
+// Las Estrellas tienen dos ids (el viejo se deja por compatibilidad, ver server/config/constants.js)
+const SAME_TEAM: Record<number, number> = { 673: 669 };
+const sameTeam = (a: number, b: number) => (SAME_TEAM[a] ?? a) === (SAME_TEAM[b] ?? b);
 
 /** Misma clave que el servidor (server/services/teamPhotos.js); acepta "Apellido, Nombre" del box score */
 export const nameKey = (name: string) => {
@@ -30,10 +43,19 @@ export const nameKey = (name: string) => {
 
 let indexPromise: Promise<PhotoIndex> | null = null;
 
+async function getJson<T>(url: string): Promise<T | null> {
+    const response = await fetch(url, { headers: { Accept: 'application/json' } });
+    return response.ok ? ((await response.json()) as T) : null;
+}
+
 /** Se pide una vez por sesión; si falla, la app sigue con las fotos de MLB y lo reintenta la próxima vez */
 export const loadPhotoIndex = (): Promise<PhotoIndex> =>
-    (indexPromise ||= fetch('/api/v2/photos', { headers: { Accept: 'application/json' } })
-        .then((response) => (response.ok ? (response.json() as Promise<PhotoIndex>) : EMPTY))
+    (indexPromise ||= Promise.all([
+        getJson<PhotoIndex>('/api/v2/photos'),
+        // Sin índice de retratos (o si responde otra cosa) se sigue con las demás fotos
+        getJson<Record<string, Retrato>>(`${RETRATOS}indice.json`).catch(() => null)
+    ])
+        .then(([photos, retratos]): PhotoIndex => ({ teams: photos?.teams ?? {}, retratos: retratos ?? {} }))
         .catch(() => {
             indexPromise = null;
             return EMPTY;
@@ -60,7 +82,7 @@ const loadMisses = () => {
 };
 
 export const rememberMiss = (kind: PhotoKind, personId: number | null | undefined) => {
-    if (!personId || kind === 'team') return;
+    if (!personId || (kind !== 'mlb' && kind !== 'milb')) return;
     const all = loadMisses();
     const key = `${kind}:${personId}`;
     if (all[key]) return;
@@ -77,6 +99,9 @@ const missing = (kind: PhotoKind, personId: number) => !!loadMisses()[`${kind}:$
 
 export const photoSources = (personId: number | null | undefined, name: string, teamId: number | null | undefined, index: PhotoIndex | undefined, size: number): PhotoSource[] => {
     const list: PhotoSource[] = [];
+    const retrato = personId ? index?.retratos?.[String(personId)] : undefined;
+    // El retrato lleva el uniforme de su equipo LIDOM: con otro equipo (Serie del Caribe, Clásico) va la foto de siempre
+    if (retrato && (!teamId || sameTeam(teamId, retrato.t))) list.push({ url: `${RETRATOS}${personId}.webp?v=${retrato.v}`, kind: 'retrato' });
     const team = teamId ? index?.teams[String(teamId)]?.[nameKey(name)] : undefined;
     if (team) list.push({ url: team, kind: 'team' });
     if (personId) {
