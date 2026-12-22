@@ -15,6 +15,10 @@
         {
             "source": "/retratos/lidom-2026/(\\d+)\\.webp",
             "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
+        },
+        {
+            "source": "/retratos/lidom-2026/indice.json",
+            "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
         }
     ],
     "functions": {
