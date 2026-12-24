@@ -438,7 +438,7 @@
     "nombre": "Robert Moore",
     "equipo": "Águilas",
     "archivo": "691001.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 682610,
@@ -1271,14 +1271,14 @@
     "nombre": "Fernando Tatis Jr.",
     "equipo": "Estrellas",
     "archivo": "665487.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 696064,
     "nombre": "Geison Urbaez",
     "equipo": "Estrellas",
     "archivo": "696064.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 601980,
@@ -1642,7 +1642,7 @@
     "nombre": "Antonio Santos",
     "equipo": "Gigantes",
     "archivo": "665733.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 606157,
@@ -1775,7 +1775,7 @@
     "nombre": "Enmanuel Mejia",
     "equipo": "Gigantes",
     "archivo": "684871.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 660600,
@@ -2538,7 +2538,7 @@
     "nombre": "Reid VanScoter",
     "equipo": "Escogido",
     "archivo": "804577.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 660822,
@@ -3007,7 +3007,7 @@
     "nombre": "Mike Clevinger",
     "equipo": "Licey",
     "archivo": "605182.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 688548,

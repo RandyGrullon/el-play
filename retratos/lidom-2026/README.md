@@ -9,7 +9,7 @@ Lightning, las dos Apache-2.0): cada uno sale de la foto real del pelotero, con 
 ## Estado (21/12/2026)
 
 - **445** retratos de los 452 peloteros que había en la lista cuando se generaron.
-- **87** están marcados `por_rehacer` en `retratos.json`: la revisión encontró un logo de Nike en la camiseta, pelo o
+- **80** están marcados `por_rehacer` en `retratos.json`: la revisión encontró un logo de Nike en la camiseta, pelo o
   barba distintos a la foto, el logo del equipo mal hecho o colores del uniforme viejo. Se están rehaciendo.
 - Faltan los de los **16** peloteros que entraron después a la lista, **5** que ya tienen foto conseguida a mano
   (Luis Rodríguez, Mike Rosario, Hansel Marcelino, Spencer Bauer y Koh Nakagawa) y **2** sin ninguna foto de frente
