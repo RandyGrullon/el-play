@@ -144,7 +144,7 @@
     "nombre": "Deury Carrasco",
     "equipo": "Águilas",
     "archivo": "672767.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 668766,
@@ -249,7 +249,7 @@
     "nombre": "Jhordany Mezquita",
     "equipo": "Águilas",
     "archivo": "674245.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 672851,
@@ -298,7 +298,7 @@
     "nombre": "Jorge Tavarez",
     "equipo": "Águilas",
     "archivo": "664590.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 600917,
@@ -613,7 +613,7 @@
     "nombre": "Chris Vallimont",
     "equipo": "Toros",
     "archivo": "681808.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 703655,
@@ -746,7 +746,7 @@
     "nombre": "Gilberto Celestino",
     "equipo": "Toros",
     "archivo": "665482.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 666668,
@@ -900,7 +900,7 @@
     "nombre": "Justin Courtney",
     "equipo": "Toros",
     "archivo": "688896.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 821100,
@@ -1257,14 +1257,14 @@
     "nombre": "Euribiel Angeles",
     "equipo": "Estrellas",
     "archivo": "683494.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 700370,
     "nombre": "Felipe De La Cruz",
     "equipo": "Estrellas",
     "archivo": "700370.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 665487,
@@ -1481,7 +1481,7 @@
     "nombre": "Oscar Gonzalez",
     "equipo": "Estrellas",
     "archivo": "660757.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 622256,
@@ -1705,7 +1705,7 @@
     "nombre": "Daniel Mengden",
     "equipo": "Gigantes",
     "archivo": "596043.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 700283,
@@ -1747,7 +1747,7 @@
     "nombre": "Eddinson Paulino",
     "equipo": "Gigantes",
     "archivo": "682796.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 815896,
@@ -1908,7 +1908,7 @@
     "nombre": "Joel Cesar",
     "equipo": "Gigantes",
     "archivo": "666802.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 679032,
@@ -2258,7 +2258,7 @@
     "nombre": "Elvis Peguero",
     "equipo": "Escogido",
     "archivo": "665625.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 800539,
@@ -2342,7 +2342,7 @@
     "nombre": "Jason Schiavone",
     "equipo": "Escogido",
     "archivo": "828395.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 656889,
@@ -2426,7 +2426,7 @@
     "nombre": "Lael Lockhart",
     "equipo": "Escogido",
     "archivo": "679712.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 672405,
@@ -2510,7 +2510,7 @@
     "nombre": "Patrick Halligan",
     "equipo": "Escogido",
     "archivo": "701856.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 467785,
@@ -2664,14 +2664,14 @@
     "nombre": "Angel Feliz",
     "equipo": "Licey",
     "archivo": "815906.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 691292,
     "nombre": "Angel Ortiz",
     "equipo": "Licey",
     "archivo": "691292.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 692046,
@@ -3049,7 +3049,7 @@
     "nombre": "Randel Clemente",
     "equipo": "Licey",
     "archivo": "695003.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 673662,
