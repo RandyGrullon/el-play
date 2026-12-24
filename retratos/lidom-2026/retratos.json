@@ -1005,7 +1005,7 @@
     "nombre": "Rainer Nunez",
     "equipo": "Toros",
     "archivo": "678742.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 594056,
@@ -1999,7 +1999,7 @@
     "nombre": "Noah Mendlinger",
     "equipo": "Gigantes",
     "archivo": "702331.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 682622,
@@ -2181,7 +2181,7 @@
     "nombre": "Aneurys Zabala",
     "equipo": "Escogido",
     "archivo": "656008.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 605795,
@@ -2720,7 +2720,7 @@
     "nombre": "Carlos Vargas",
     "equipo": "Licey",
     "archivo": "672841.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 542436,
