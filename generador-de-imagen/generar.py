@@ -62,7 +62,7 @@ PROMPT = """Professional sports media-day portrait photograph of the same man sh
 Keep his exact identity: face shape, skin tone, eyes, nose, lips, ears, hairline, hair, facial hair and age must stay identical.
 He wears a {color} baseball jersey with {trim} trim and a {color} baseball cap {cap}.
 The cap and jersey are brand new: nothing from the cap or jersey in image 1 remains, and the old team logo from image 1 must not appear anywhere.
-Head and shoulders, facing the camera, neutral confident expression, centered, the whole head and cap inside the frame with clear space above the cap.
+Head and shoulders, facing the camera, the same facial expression as in image 1, centered, the whole head and cap inside the frame with clear space above the cap.
 Soft studio lighting, 85mm lens, sharp focus on the eyes, natural skin texture with pores.
 Plain dark studio background with a subtle {color} tint.
 The whole cap is {color}, brim included, with no piping or trim of another color.

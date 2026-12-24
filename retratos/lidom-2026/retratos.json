@@ -18,7 +18,7 @@
     "nombre": "Adael Amador",
     "equipo": "Águilas",
     "archivo": "691182.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 609275,
@@ -473,7 +473,7 @@
     "nombre": "Santiago Espinal",
     "equipo": "Águilas",
     "archivo": "669289.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 672642,
@@ -1348,7 +1348,7 @@
     "nombre": "Jorge Mateo",
     "equipo": "Estrellas",
     "archivo": "622761.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 678804,
@@ -1460,7 +1460,7 @@
     "nombre": "Miguel Bleis",
     "equipo": "Estrellas",
     "archivo": "694194.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 664573,
@@ -1516,7 +1516,7 @@
     "nombre": "Raimel Tapia",
     "equipo": "Estrellas",
     "archivo": "606132.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 429664,
@@ -2888,7 +2888,7 @@
     "nombre": "Kevin Alcántara",
     "equipo": "Licey",
     "archivo": "682634.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 687627,
@@ -3105,7 +3105,7 @@
     "nombre": "Yamal Encarnacion",
     "equipo": "Licey",
     "archivo": "699043.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 694057,
