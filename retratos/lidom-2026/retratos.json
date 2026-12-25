@@ -1152,7 +1152,7 @@
     "nombre": "Carlos Martínez",
     "equipo": "Estrellas",
     "archivo": "642751.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 693409,
@@ -1383,7 +1383,7 @@
     "nombre": "Juan Burgos",
     "equipo": "Estrellas",
     "archivo": "686228.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 600971,
@@ -1740,7 +1740,7 @@
     "nombre": "Domingo Gonzalez",
     "equipo": "Gigantes",
     "archivo": "682445.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 682796,
@@ -2069,7 +2069,7 @@
     "nombre": "Ronel Blanco",
     "equipo": "Gigantes",
     "archivo": "669854.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 669243,
@@ -2447,7 +2447,7 @@
     "nombre": "Luis Guerrero",
     "equipo": "Escogido",
     "archivo": "692285.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 593523,
@@ -2489,7 +2489,7 @@
     "nombre": "Nick Vespi",
     "equipo": "Escogido",
     "archivo": "663989.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 593525,
@@ -2552,7 +2552,7 @@
     "nombre": "Rolddy Muñoz",
     "equipo": "Escogido",
     "archivo": "691548.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 666659,
