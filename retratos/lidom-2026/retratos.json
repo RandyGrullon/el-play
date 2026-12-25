@@ -494,7 +494,7 @@
     "nombre": "Tyler Owens",
     "equipo": "Águilas",
     "archivo": "687074.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 687363,
@@ -522,7 +522,7 @@
     "nombre": "Wilkin Ramos",
     "equipo": "Águilas",
     "archivo": "678576.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 691938,
@@ -655,7 +655,7 @@
     "nombre": "Eguy Rosario",
     "equipo": "Toros",
     "archivo": "666703.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 650391,
@@ -1936,7 +1936,7 @@
     "nombre": "Jose Siri",
     "equipo": "Gigantes",
     "archivo": "642350.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 679734,
@@ -2230,7 +2230,7 @@
     "nombre": "Darlin Moquete",
     "equipo": "Escogido",
     "archivo": "680642.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 663723,
@@ -2370,7 +2370,7 @@
     "nombre": "Jorge Gonzalez",
     "equipo": "Escogido",
     "archivo": "684083.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 664744,
@@ -2734,7 +2734,7 @@
     "nombre": "Daniel Martinez",
     "equipo": "Licey",
     "archivo": "681979.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 642736,
