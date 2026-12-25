@@ -564,7 +564,7 @@
     "nombre": "Angel Felipe",
     "equipo": "Toros",
     "archivo": "665734.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 682607,
@@ -625,9 +625,9 @@
   {
     "id": 656970,
     "nombre": "Devin Smeltzer",
-    "equipo": "Toros",
+    "equipo": "Águilas",
     "archivo": "656970.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 666007,
@@ -697,7 +697,7 @@
     "nombre": "Felix Reyes",
     "equipo": "Toros",
     "archivo": "694025.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 806958,
@@ -711,7 +711,7 @@
     "nombre": "Francisco Urbaez",
     "equipo": "Toros",
     "archivo": "688005.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 644413,
@@ -935,7 +935,7 @@
     "nombre": "Manuel Pena",
     "equipo": "Toros",
     "archivo": "694211.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 573589,
@@ -1992,7 +1992,7 @@
     "nombre": "Miguel Ullola",
     "equipo": "Gigantes",
     "archivo": "699044.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 702331,
@@ -2118,7 +2118,7 @@
     "nombre": "Yerry Rodríguez",
     "equipo": "Gigantes",
     "archivo": "666720.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 800257,
