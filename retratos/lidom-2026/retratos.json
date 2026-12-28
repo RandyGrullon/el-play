@@ -529,7 +529,7 @@
     "nombre": "Willy Vasquez",
     "equipo": "Águilas",
     "archivo": "691938.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 694218,
@@ -543,7 +543,7 @@
     "nombre": "Yoelvin Silven",
     "equipo": "Águilas",
     "archivo": "681185.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 605156,
@@ -1243,7 +1243,7 @@
     "nombre": "Edwin Núñez",
     "equipo": "Estrellas",
     "archivo": "695835.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 544836,
