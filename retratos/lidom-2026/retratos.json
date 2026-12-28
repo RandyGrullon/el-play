@@ -562,7 +562,7 @@
   {
     "id": 665734,
     "nombre": "Angel Felipe",
-    "equipo": "Toros",
+    "equipo": "Licey",
     "archivo": "665734.webp",
     "por_rehacer": false
   },
@@ -611,7 +611,7 @@
   {
     "id": 681808,
     "nombre": "Chris Vallimont",
-    "equipo": "Toros",
+    "equipo": "Escogido",
     "archivo": "681808.webp",
     "por_rehacer": false
   },
@@ -1094,7 +1094,7 @@
   {
     "id": 594694,
     "nombre": "Wilmer Difo",
-    "equipo": "Toros",
+    "equipo": "Licey",
     "archivo": "594694.webp",
     "por_rehacer": false
   },
@@ -1108,7 +1108,7 @@
   {
     "id": 682274,
     "nombre": "Yaramil Hiraldo",
-    "equipo": "Toros",
+    "equipo": "Águilas",
     "archivo": "682274.webp",
     "por_rehacer": false
   },
@@ -1633,7 +1633,7 @@
   {
     "id": 666768,
     "nombre": "Anderson Pilar",
-    "equipo": "Gigantes",
+    "equipo": "Licey",
     "archivo": "666768.webp",
     "por_rehacer": false
   },
@@ -2930,7 +2930,7 @@
     "nombre": "Luis Frías",
     "equipo": "Licey",
     "archivo": "666818.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 661563,
