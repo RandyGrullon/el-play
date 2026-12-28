@@ -410,7 +410,7 @@
     "nombre": "Rafael Montero",
     "equipo": "Águilas",
     "archivo": "606160.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 681190,
@@ -632,7 +632,7 @@
   {
     "id": 666007,
     "nombre": "Deyni Olivero",
-    "equipo": "Toros",
+    "equipo": "Estrellas",
     "archivo": "666007.webp",
     "por_rehacer": false
   },
@@ -891,7 +891,7 @@
   {
     "id": 667372,
     "nombre": "Julio E. Rodriguez",
-    "equipo": "Toros",
+    "equipo": "Estrellas",
     "archivo": "667372.webp",
     "por_rehacer": false
   },
@@ -1696,7 +1696,7 @@
   {
     "id": 650654,
     "nombre": "Cristopher Molina",
-    "equipo": "Gigantes",
+    "equipo": "Águilas",
     "archivo": "650654.webp",
     "por_rehacer": false
   },
@@ -1906,7 +1906,7 @@
   {
     "id": 666802,
     "nombre": "Joel Cesar",
-    "equipo": "Gigantes",
+    "equipo": "Escogido",
     "archivo": "666802.webp",
     "por_rehacer": false
   },
@@ -2139,7 +2139,7 @@
     "nombre": "Yovanny Cruz",
     "equipo": "Águilas",
     "archivo": "672442.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 814305,
@@ -2895,7 +2895,7 @@
     "nombre": "Kody Huff",
     "equipo": "Licey",
     "archivo": "687627.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 686676,
