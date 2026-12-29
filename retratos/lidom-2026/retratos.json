@@ -25,7 +25,7 @@
     "nombre": "Adalberto Mondesi",
     "equipo": "Águilas",
     "archivo": "609275.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 573669,
@@ -669,7 +669,7 @@
     "nombre": "Emailin Montilla",
     "equipo": "Águilas",
     "archivo": "692983.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 665839,
@@ -954,7 +954,7 @@
   {
     "id": 685377,
     "nombre": "Misael Tamarez",
-    "equipo": "Toros",
+    "equipo": "Estrellas",
     "archivo": "685377.webp",
     "por_rehacer": false
   },
@@ -1010,7 +1010,7 @@
   {
     "id": 594056,
     "nombre": "Reymin Guduan",
-    "equipo": "Toros",
+    "equipo": "Escogido",
     "archivo": "594056.webp",
     "por_rehacer": false
   },
@@ -1668,7 +1668,7 @@
   {
     "id": 594029,
     "nombre": "Bryan Rodriguez",
-    "equipo": "Gigantes",
+    "equipo": "Estrellas",
     "archivo": "594029.webp",
     "por_rehacer": false
   },
@@ -1929,7 +1929,7 @@
     "nombre": "José Lopez",
     "equipo": "Licey",
     "archivo": "673111.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 642350,
@@ -1948,7 +1948,7 @@
   {
     "id": 680983,
     "nombre": "Kelvin Cáceres",
-    "equipo": "Gigantes",
+    "equipo": "Escogido",
     "archivo": "680983.webp",
     "por_rehacer": false
   },
@@ -2874,7 +2874,7 @@
     "nombre": "Jose E. Hernandez",
     "equipo": "Licey",
     "archivo": "669796.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 500779,
