@@ -123,7 +123,7 @@
     "nombre": "Daniel Vazquez",
     "equipo": "Águilas",
     "archivo": "694187.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 642607,
@@ -1138,7 +1138,7 @@
     "nombre": "Adrian De Leon",
     "equipo": "Estrellas",
     "archivo": "700369.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 627893,
@@ -1551,7 +1551,7 @@
     "nombre": "Sandber Pimentel",
     "equipo": "Estrellas",
     "archivo": "622698.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 702352,
@@ -1656,7 +1656,7 @@
     "nombre": "Brent Honeywell",
     "equipo": "Gigantes",
     "archivo": "641703.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 571736,
@@ -2062,7 +2062,7 @@
     "nombre": "Roldy Brito",
     "equipo": "Gigantes",
     "archivo": "821041.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 669854,
@@ -2468,7 +2468,7 @@
     "nombre": "Mauricio Estrella",
     "equipo": "Escogido",
     "archivo": "800442.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 631222,
@@ -2713,7 +2713,7 @@
     "nombre": "Carlos Jimenez",
     "equipo": "Licey",
     "archivo": "692039.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 672841,
