@@ -739,7 +739,7 @@
     "nombre": "Gerson Moreno",
     "equipo": "Toros",
     "archivo": "642575.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 665482,
@@ -1607,7 +1607,7 @@
     "nombre": "Aidan Anderson",
     "equipo": "Gigantes",
     "archivo": "689379.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 691436,
@@ -1712,7 +1712,7 @@
     "nombre": "Derlin Figueroa",
     "equipo": "Gigantes",
     "archivo": "700283.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 691277,
@@ -1810,7 +1810,7 @@
     "nombre": "Geraldi Diaz",
     "equipo": "Gigantes",
     "archivo": "673145.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 678362,
@@ -1852,7 +1852,7 @@
     "nombre": "Jack Pineda",
     "equipo": "Gigantes",
     "archivo": "801442.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 680725,
@@ -2097,7 +2097,7 @@
     "nombre": "Wellington Diaz",
     "equipo": "Gigantes",
     "archivo": "670905.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 605301,
