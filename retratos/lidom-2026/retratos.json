@@ -63,6 +63,13 @@
     "por_rehacer": false
   },
   {
+    "id": 698945,
+    "nombre": "Anderson De Los Santos",
+    "equipo": "Águilas",
+    "archivo": "698945.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 815697,
     "nombre": "Arturo Disla",
     "equipo": "Águilas",
@@ -193,6 +200,13 @@
     "nombre": "Fernando Peguero",
     "equipo": "Águilas",
     "archivo": "800387.webp",
+    "por_rehacer": false
+  },
+  {
+    "id": 694029,
+    "nombre": "Fernando Vasquez",
+    "equipo": "Águilas",
+    "archivo": "694029.webp",
     "por_rehacer": false
   },
   {
@@ -889,6 +903,20 @@
     "por_rehacer": false
   },
   {
+    "id": 800306,
+    "nombre": "Jansel Luis",
+    "equipo": "Estrellas",
+    "archivo": "800306.webp",
+    "por_rehacer": false
+  },
+  {
+    "id": 678232,
+    "nombre": "Jesus Valdez",
+    "equipo": "Estrellas",
+    "archivo": "678232.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 667372,
     "nombre": "Julio E. Rodriguez",
     "equipo": "Estrellas",
@@ -987,6 +1015,13 @@
     "por_rehacer": false
   },
   {
+    "id": 665896,
+    "nombre": "José Marte",
+    "equipo": "Licey",
+    "archivo": "665896.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 570488,
     "nombre": "Phillips Valdez",
     "equipo": "Licey",
@@ -1005,6 +1040,13 @@
     "nombre": "Rainer Nunez",
     "equipo": "Toros",
     "archivo": "678742.webp",
+    "por_rehacer": false
+  },
+  {
+    "id": 691335,
+    "nombre": "Randy Berigüete",
+    "equipo": "Escogido",
+    "archivo": "691335.webp",
     "por_rehacer": false
   },
   {
