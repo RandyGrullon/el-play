@@ -571,7 +571,7 @@
     "nombre": "Antonio Jimenez",
     "equipo": "Toros",
     "archivo": "682607.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 690924,
@@ -753,7 +753,7 @@
     "nombre": "Hector Yan",
     "equipo": "Toros",
     "archivo": "666668.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 672882,
@@ -774,7 +774,7 @@
     "nombre": "Janser Lara",
     "equipo": "Toros",
     "archivo": "665878.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 666931,
@@ -844,7 +844,7 @@
     "nombre": "Jose Adames",
     "equipo": "Toros",
     "archivo": "600853.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 622774,
@@ -1089,7 +1089,7 @@
     "nombre": "Wilian Bormie",
     "equipo": "Toros",
     "archivo": "693781.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 594694,
@@ -1593,7 +1593,7 @@
     "nombre": "Adam Seminaris",
     "equipo": "Gigantes",
     "archivo": "694372.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 682663,
@@ -1838,7 +1838,7 @@
     "nombre": "Helcris Olivárez",
     "equipo": "Gigantes",
     "archivo": "672487.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 694230,
@@ -1887,7 +1887,7 @@
     "nombre": "Jared Wetherbee",
     "equipo": "Gigantes",
     "archivo": "695244.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 800473,
