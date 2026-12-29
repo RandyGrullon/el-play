@@ -39,7 +39,7 @@
     "nombre": "Albert Fabian",
     "equipo": "Águilas",
     "archivo": "683546.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 679754,
@@ -466,7 +466,7 @@
     "nombre": "Sadrac Franco",
     "equipo": "Águilas",
     "archivo": "677614.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 669289,
@@ -1201,7 +1201,7 @@
     "nombre": "Diego Castillo",
     "equipo": "Estrellas",
     "archivo": "650895.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 660781,
@@ -2433,7 +2433,7 @@
     "nombre": "Leonardo Taveras",
     "equipo": "Escogido",
     "archivo": "672405.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 665782,
@@ -2678,7 +2678,7 @@
     "nombre": "Axel Sanchez",
     "equipo": "Licey",
     "archivo": "692046.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 685274,
@@ -2748,7 +2748,7 @@
     "nombre": "Edgar Portes",
     "equipo": "Licey",
     "archivo": "691341.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 609274,
@@ -2804,7 +2804,7 @@
     "nombre": "Gerald Ogando",
     "equipo": "Licey",
     "archivo": "676012.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 516631,
@@ -2853,7 +2853,7 @@
     "nombre": "Jommer Hernandez",
     "equipo": "Licey",
     "archivo": "678912.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 679025,
