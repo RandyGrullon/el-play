@@ -60,7 +60,7 @@
     "nombre": "Alfredo Reyes",
     "equipo": "Águilas",
     "archivo": "602112.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 815697,
@@ -389,7 +389,7 @@
     "nombre": "Nabil Crismatt",
     "equipo": "Águilas",
     "archivo": "622503.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 678975,
@@ -1208,7 +1208,7 @@
     "nombre": "Domingo Robles",
     "equipo": "Estrellas",
     "archivo": "660781.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 593619,
@@ -1236,7 +1236,7 @@
     "nombre": "Eduarniel Núñez",
     "equipo": "Estrellas",
     "archivo": "674384.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 695835,
@@ -1355,7 +1355,7 @@
     "nombre": "José Cruz",
     "equipo": "Estrellas",
     "archivo": "678804.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 672701,
@@ -1509,7 +1509,7 @@
     "nombre": "Railin Perez",
     "equipo": "Estrellas",
     "archivo": "683988.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 606132,
@@ -2223,7 +2223,7 @@
     "nombre": "Conner Greene",
     "equipo": "Escogido",
     "archivo": "641632.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 680642,
@@ -2776,7 +2776,7 @@
     "nombre": "Estalin Ortiz",
     "equipo": "Licey",
     "archivo": "679215.webp",
-    "por_rehacer": true
+    "por_rehacer": false
   },
   {
     "id": 664314,
