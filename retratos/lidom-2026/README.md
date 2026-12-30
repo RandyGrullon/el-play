@@ -8,11 +8,11 @@ Lightning, las dos Apache-2.0): cada uno sale de la foto real del pelotero, con 
 
 ## Estado (29/12/2026)
 
-- **468** retratos publicados.
+- **470** retratos publicados.
 - **0** están marcados `por_rehacer` en `retratos.json`: los 113 que la revisión devolvió (logo de Nike en la camiseta,
   pelo o barba distintos a la foto, logo del equipo mal hecho o uniforme viejo) ya se rehicieron, y también los 21
   refuerzos que cambiaron de equipo en el Round Robin.
-- Hay **17** peloteros de la lista de hoy (482) sin retrato, casi todos de los que entraron después: **2** tienen foto
+- Hay **16** peloteros de la lista de hoy (483) sin retrato, casi todos de los que entraron después: **1** tiene foto
   para hacerlo y a **15** hay que buscársela.
 
 La web y la app los muestran como primera foto de cada pelotero (solo con su equipo LIDOM y solo los que no están

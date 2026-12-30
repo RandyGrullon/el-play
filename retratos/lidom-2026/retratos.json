@@ -1183,6 +1183,13 @@
     "por_rehacer": false
   },
   {
+    "id": 800201,
+    "nombre": "Rafael Ramirez Jr.",
+    "equipo": "Estrellas",
+    "archivo": "800201.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 682927,
     "nombre": "Ronny Simon",
     "equipo": "Estrellas",
@@ -1922,6 +1929,13 @@
     "nombre": "Enoli Paredes",
     "equipo": "Gigantes",
     "archivo": "660600.webp",
+    "por_rehacer": false
+  },
+  {
+    "id": 672867,
+    "nombre": "Estamy Urena",
+    "equipo": "Gigantes",
+    "archivo": "672867.webp",
     "por_rehacer": false
   },
   {
