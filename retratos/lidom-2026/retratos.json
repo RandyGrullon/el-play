@@ -105,6 +105,13 @@
     "por_rehacer": false
   },
   {
+    "id": 624415,
+    "nombre": "Cavan Biggio",
+    "equipo": "Águilas",
+    "archivo": "624415.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 801523,
     "nombre": "Chris Suero",
     "equipo": "Águilas",
@@ -210,6 +217,13 @@
     "por_rehacer": false
   },
   {
+    "id": 660906,
+    "nombre": "Francisco Pérez",
+    "equipo": "Águilas",
+    "archivo": "660906.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 695930,
     "nombre": "Frederick Bencosme",
     "equipo": "Águilas",
@@ -256,6 +270,13 @@
     "nombre": "Jeurys Familia",
     "equipo": "Águilas",
     "archivo": "544727.webp",
+    "por_rehacer": false
+  },
+  {
+    "id": 642344,
+    "nombre": "Jhon Nuñez",
+    "equipo": "Águilas",
+    "archivo": "642344.webp",
     "por_rehacer": false
   },
   {
@@ -903,6 +924,13 @@
     "por_rehacer": false
   },
   {
+    "id": 663977,
+    "nombre": "Jake Higginbotham",
+    "equipo": "Estrellas",
+    "archivo": "663977.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 800306,
     "nombre": "Jansel Luis",
     "equipo": "Estrellas",
@@ -980,6 +1008,13 @@
     "por_rehacer": false
   },
   {
+    "id": 683538,
+    "nombre": "Listher Sosa",
+    "equipo": "Estrellas",
+    "archivo": "683538.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 685377,
     "nombre": "Misael Tamarez",
     "equipo": "Estrellas",
@@ -1015,6 +1050,13 @@
     "por_rehacer": false
   },
   {
+    "id": 658668,
+    "nombre": "Edward Olivares",
+    "equipo": "Licey",
+    "archivo": "658668.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 665896,
     "nombre": "José Marte",
     "equipo": "Licey",
@@ -1040,6 +1082,20 @@
     "nombre": "Rainer Nunez",
     "equipo": "Toros",
     "archivo": "678742.webp",
+    "por_rehacer": false
+  },
+  {
+    "id": 541650,
+    "nombre": "Hernán Pérez",
+    "equipo": "Escogido",
+    "archivo": "541650.webp",
+    "por_rehacer": false
+  },
+  {
+    "id": 517370,
+    "nombre": "Jimmy Paredes",
+    "equipo": "Escogido",
+    "archivo": "517370.webp",
     "por_rehacer": false
   },
   {
@@ -1089,6 +1145,13 @@
     "nombre": "Ronaldo Alesandro",
     "equipo": "Toros",
     "archivo": "682551.webp",
+    "por_rehacer": false
+  },
+  {
+    "id": 669222,
+    "nombre": "Nick Senzel",
+    "equipo": "Estrellas",
+    "archivo": "669222.webp",
     "por_rehacer": false
   },
   {
