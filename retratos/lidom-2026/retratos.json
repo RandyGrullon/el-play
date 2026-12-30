@@ -609,6 +609,13 @@
     "por_rehacer": false
   },
   {
+    "id": 678837,
+    "nombre": "Bladimir Restituyo",
+    "equipo": "Toros",
+    "archivo": "678837.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 690924,
     "nombre": "Braxton Fulford",
     "equipo": "Toros",
@@ -637,6 +644,13 @@
     "por_rehacer": false
   },
   {
+    "id": 622603,
+    "nombre": "Carlos Castro",
+    "equipo": "Toros",
+    "archivo": "622603.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 692230,
     "nombre": "Carlos Rodriguez",
     "equipo": "Toros",
@@ -662,6 +676,13 @@
     "nombre": "Devin Smeltzer",
     "equipo": "Águilas",
     "archivo": "656970.webp",
+    "por_rehacer": false
+  },
+  {
+    "id": 682793,
+    "nombre": "Bryan Gonzalez",
+    "equipo": "Estrellas",
+    "archivo": "682793.webp",
     "por_rehacer": false
   },
   {
@@ -1047,6 +1068,13 @@
     "nombre": "Pedro Severino",
     "equipo": "Toros",
     "archivo": "600474.webp",
+    "por_rehacer": false
+  },
+  {
+    "id": 491624,
+    "nombre": "César Valdez",
+    "equipo": "Licey",
+    "archivo": "491624.webp",
     "por_rehacer": false
   },
   {
@@ -1743,6 +1771,13 @@
     "por_rehacer": false
   },
   {
+    "id": 699699,
+    "nombre": "Aneury Lora",
+    "equipo": "Gigantes",
+    "archivo": "699699.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 665733,
     "nombre": "Antonio Santos",
     "equipo": "Gigantes",
@@ -2065,6 +2100,13 @@
     "por_rehacer": false
   },
   {
+    "id": 544725,
+    "nombre": "Leury García",
+    "equipo": "Gigantes",
+    "archivo": "544725.webp",
+    "por_rehacer": false
+  },
+  {
     "id": 671277,
     "nombre": "Luis García Jr.",
     "equipo": "Gigantes",
@@ -2076,6 +2118,13 @@
     "nombre": "Luis Velasquez",
     "equipo": "Gigantes",
     "archivo": "686433.webp",
+    "por_rehacer": false
+  },
+  {
+    "id": 663609,
+    "nombre": "Luken Baker",
+    "equipo": "Gigantes",
+    "archivo": "663609.webp",
     "por_rehacer": false
   },
   {
@@ -2727,6 +2776,13 @@
     "nombre": "Yosver Zulueta",
     "equipo": "Escogido",
     "archivo": "691172.webp",
+    "por_rehacer": false
+  },
+  {
+    "id": 668676,
+    "nombre": "Zach Plesac",
+    "equipo": "Escogido",
+    "archivo": "668676.webp",
     "por_rehacer": false
   },
   {
